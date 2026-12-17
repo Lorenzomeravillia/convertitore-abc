@@ -7,6 +7,8 @@ Una pagina che trasforma gli spartiti in **notazione ABC**, direttamente nel bro
 
 Il file non viene inviato a nessuno: la conversione avviene sul dispositivo.
 
+**Provala:** https://lorenzomeravillia.github.io/convertitore-abc/
+
 <p>
 <img src="docs/telefono.png" alt="La pagina sul telefono, con l'esempio Fra Martino" width="260">
 <img src="docs/computer.png" alt="La pagina sul computer, stile Neutro scuro: testo ABC e spartito affiancati" width="560">
@@ -14,7 +16,8 @@ Il file non viene inviato a nessuno: la conversione avviene sul dispositivo.
 
 ## Come si usa
 
-1. Apri `index.html` (oppure il file unico `Convertitore_ABC.html`, che contiene tutto).
+1. Apri la pagina all'indirizzo qui sopra. Senza internet: scarica il file unico `Convertitore_ABC.html`, che contiene
+   tutto, e aprilo nel browser.
 2. Tocca **Scegli un file** (sul computer puoi anche trascinarlo sulla pagina).
 3. Guarda lo **Spartito**, ascoltalo con **Ascolta**, poi **Copia** o **Scarica** il testo ABC.
 
@@ -27,8 +30,8 @@ Se un nuovo file o un'opzione sostituisce un testo, per 5 secondi c'è **Annulla
 
 Due stili: **Strumento** e **Neutro**; entrambi seguono chiaro/scuro del dispositivo.
 
-Nella pagina online su claude.ai, **Scarica** salva il file come `Nome.abc.txt` (lì `.abc` non è tra i tipi
-ammessi): è lo stesso testo, basta togliere `.txt` dal nome. Con il file unico o con `index.html` il file è già `.abc`.
+**Scarica** salva un file `.abc`. Solo se la pagina è aperta dentro claude.ai il file si chiama `Nome.abc.txt` (lì
+`.abc` non è tra i tipi ammessi): è lo stesso testo, basta togliere `.txt` dal nome.
 
 ## File
 
@@ -37,8 +40,10 @@ ammessi): è lo stesso testo, basta togliere `.txt` dal nome. Con il file unico 
 | `index.html` | la pagina (aspetto e comandi) |
 | `convert.js` | il convertitore (funziona anche in Node: `require('./convert.js').convert(nome, bytes, opzioni)`) |
 | `lib/` | abcjs (spartito e lettura per l'ascolto), fflate (apre i `.mscz`), caratteri Geist, licenze |
-| `Convertitore_ABC.html` | tutto in un file solo, da aprire anche senza internet (si rigenera da `index.html`) |
+| `Convertitore_ABC.html` | tutto in un file solo, da aprire anche senza internet |
+| `strumenti/file-unico.js` | rigenera `Convertitore_ABC.html` da `index.html`: `npm run file-unico` |
 | `test/` | prova automatica con uno spartito di prova |
+| `LICENSE` | licenza MIT |
 
 ## Prova automatica
 
@@ -51,6 +56,22 @@ Converte `test/prova_funzioni.mscx` (terzine, quintina, abbellimento, legature, 
 volta, cambi di tonalità, tempo e chiave, testo su due strofe) e controlla che il risultato sia quello atteso e che
 abcjs lo legga senza avvisi. Dopo una modifica voluta al convertitore: `node test/esegui.js --aggiorna`.
 
+## Usare il convertitore nel proprio codice
+
+`convert.js` non dipende dalla pagina. Nel browser (dopo `lib/fflate.js`) è `window.AbcConv`; in Node:
+
+```js
+var fs = require('fs');
+var AbcConv = require('./convert.js');   // in Node servono fflate e @xmldom/xmldom (npm install)
+var r = AbcConv.convert('brano.mscz', new Uint8Array(fs.readFileSync('brano.mscz')), { barsPerLine: 4 });
+console.log(r.abc);        // il testo ABC
+console.log(r.warnings);   // avvisi (per esempio note che passano da un rigo all'altro)
+console.log(r.summary);    // titolo, battute, tempo, righi
+```
+
+Opzioni: `barsPerLine` (battute per riga); solo per `.myr`, `keyFifths` (alterazioni in chiave, da -7 a 7) e
+`keyMode` (`'major'` o `'minor'`) per scegliere la tonalità invece di farla dedurre.
+
 ## Limiti noti
 
 - L'ascolto usa un piccolo sintetizzatore interno (nessun suono da scaricare): serve per controllare le note, non per
@@ -59,3 +80,9 @@ abcjs lo legga senza avvisi. Dopo una modifica voluta al convertitore: `node tes
 - Strumenti traspositori: le note sono scritte in suono reale.
 - Intavolature: saltate (le note sono già nel rigo normale).
 - `.myr`: tonalità, chiavi e tempo sono dedotti; le alterazioni di cortesia non vengono riportate.
+
+## Licenza
+
+Il codice di questo progetto è libero, con licenza [MIT](LICENSE): puoi usarlo, modificarlo e ridistribuirlo,
+anche dentro altri progetti, purché resti la nota di copyright. Le librerie in `lib/` hanno le loro licenze, tutte
+libere: abcjs (MIT), fflate (MIT), caratteri Geist (SIL Open Font License 1.1).
