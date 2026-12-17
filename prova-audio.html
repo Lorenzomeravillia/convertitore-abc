@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="it" data-tema="strumento">
+<head>
+<meta charset="utf-8">
+<title>Prova audio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- aggiunta alla schermata Home, questa pagina si apre come app: serve proprio a provare l'audio in quel modo -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prova audio">
+<link rel="stylesheet" href="lib/fonts.css">
+<style>
+:root{--out:cubic-bezier(.23,1,.32,1);--spring:cubic-bezier(.34,1.56,.64,1);--r:10px;--r-s:7px}
+:root[data-tema=strumento]{
+  --font:'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --bg:#e9eaec;--card:#f6f6f7;--ink:#111214;--ink2:#50545c;--line:#cdd0d4;--pri:#111214;--pri-ink:#fff;--acc:#ff4f00;--acc-ink:#111214;--sel:#ff4f00;
+  --ok-bg:#e1f3e6;--ok-ink:#14532d;--ok-line:#a9d8b6;--err-bg:#fde8e8;--err-ink:#97181b;--err-line:#f5b5b5;--campo:#fcfcfc;--molla:var(--spring)}
+:root[data-tema=neutro]{
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
+  --bg:#ececef;--card:#f7f7f8;--ink:#18181b;--ink2:#52525b;--line:#d4d4d8;--pri:#18181b;--pri-ink:#fff;--acc:#18181b;--acc-ink:#fff;--sel:#2563eb;
+  --ok-bg:#e1f3e6;--ok-ink:#14532d;--ok-line:#a9d8b6;--err-bg:#fee4e4;--err-ink:#951b1b;--err-line:#f3b4b4;--campo:#fff;--molla:var(--out)}
+@media (prefers-color-scheme:dark){
+  :root[data-tema=strumento]{--bg:#141517;--card:#1d1f22;--ink:#eceef0;--ink2:#a3a7ae;--line:#30333a;--pri:#eceef0;--pri-ink:#111214;--acc:#ff4f00;--acc-ink:#111214;--sel:#ff6a26;
+    --ok-bg:#12281a;--ok-ink:#9be7b0;--ok-line:#23512f;--err-bg:#2d1515;--err-ink:#ffa4a4;--err-line:#5c2626;--campo:#0f1011}
+  :root[data-tema=neutro]{--bg:#0a0a0b;--card:#1c1c1f;--ink:#f4f4f5;--ink2:#a1a1aa;--line:#2e2e33;--pri:#f4f4f5;--pri-ink:#0a0a0b;--acc:#f4f4f5;--acc-ink:#0a0a0b;--sel:#60a5fa;
+    --ok-bg:#12281a;--ok-ink:#9be7b0;--ok-line:#23512f;--err-bg:#2d1515;--err-ink:#fca5a5;--err-line:#5c2626;--campo:#0a0a0b}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);-webkit-tap-highlight-color:transparent;
+  padding:0 14px 28px;padding-left:calc(14px + env(safe-area-inset-left));padding-right:calc(14px + env(safe-area-inset-right));padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+header{max-width:520px;margin:0 auto;padding:10px 0 8px;padding-top:calc(10px + env(safe-area-inset-top));display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
+header h1{font-size:19px;line-height:1.2;margin:0;font-weight:650;letter-spacing:-.01em;-webkit-flex:1 1 auto;flex:1 1 auto}
+.indietro{color:var(--ink2);font-size:14px;text-decoration:none;display:inline-block;padding:13px 0 13px 12px;white-space:nowrap}
+.indietro:active{color:var(--ink)}
+main{max-width:520px;margin:0 auto}
+.carta{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.carta[hidden]{display:none}
+h2{font-size:21px;line-height:1.2;margin:0 0 6px;font-weight:650;letter-spacing:-.01em}
+p{margin:0 0 12px}
+.passo{font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);margin:0 0 10px}
+.spiega{color:var(--ink2);min-height:2.9em}
+.dati{list-style:none;margin:0 0 14px;padding:0;border-top:1px solid var(--line)}
+.dati li{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.dati span{color:var(--ink2);margin-right:12px;white-space:nowrap}
+.dati b{font-weight:550;text-align:right}
+.domanda{font-weight:600;margin:0 0 10px}
+.btn{display:-webkit-inline-flex;display:inline-flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;min-height:50px;padding:0 16px;border-radius:var(--r-s);
+  border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 16px/1.1 var(--font);cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;
+  transition:transform 220ms var(--molla),background-color 120ms,opacity 120ms}
+.btn:active{transform:scale(.96);transition-duration:80ms}
+.btn.acc{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.btn.pri{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+.btn svg{width:20px;height:20px;-webkit-flex:none;flex:none;margin-right:8px}
+.grande{display:-webkit-flex;display:flex;width:100%;min-height:58px;font-size:18px}
+.riga{display:-webkit-flex;display:flex}
+.riga .btn{-webkit-flex:1 1 0;flex:1 1 0;min-width:0;padding:0 8px}
+.riga .btn+.btn{margin-left:8px}
+#risposta{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+#risposta[hidden]{display:none}
+.verdetto{font-size:17px;font-weight:600;line-height:1.35}
+.esiti{list-style:none;margin:0 0 14px;padding:0}
+.esiti li{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:space-between;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.esiti li:first-child{border-top:1px solid var(--line)}
+.bollo{-webkit-flex:none;flex:none;margin-left:10px;font:600 12px/1 var(--mono);padding:6px 8px;border-radius:5px;border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.bollo.si{background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-line)}
+.bollo.no{background:var(--err-bg);color:var(--err-ink);border-color:var(--err-line)}
+textarea{display:block;width:100%;height:132px;margin:10px 0 14px;padding:10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--campo);color:var(--ink);font:12px/1.45 var(--mono);resize:vertical;-webkit-appearance:none;appearance:none}
+.poi{font-size:14.5px;color:var(--ink2);margin:0 0 10px}
+.poi b{color:var(--ink);font-weight:600}
+@media (max-height:600px){.carta{padding:14px}h2{font-size:19px}.grande{min-height:54px}}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Prova audio</h1>
+  <a class="indietro" href="./">Convertitore ABC &rsaquo;</a>
+</header>
+<main>
+  <section class="carta" id="inizio">
+    <p>Cinque suoni brevi per capire che cosa funziona su questo telefono. Ci vuole un minuto: alza il volume.</p>
+    <ul class="dati">
+      <li><span>Aperta come</span><b id="datoModo"></b></li>
+      <li><span>Sistema</span><b id="datoSistema"></b></li>
+    </ul>
+    <p class="domanda" id="domandaSil">Il telefono è in silenzioso?</p>
+    <div class="riga" role="group" aria-labelledby="domandaSil">
+      <button type="button" class="btn" data-sil="no">No</button>
+      <button type="button" class="btn" data-sil="sì">Sì</button>
+      <button type="button" class="btn" data-sil="non so">Non so</button>
+    </div>
+  </section>
+
+  <section class="carta" id="prova" hidden aria-live="polite">
+    <p class="passo" id="passo"></p>
+    <h2 id="provaTitolo"></h2>
+    <p class="spiega" id="provaTesto"></p>
+    <button type="button" class="btn acc grande" id="suona"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><span id="suonaTesto">Suona</span></button>
+    <div id="risposta" hidden>
+      <p class="domanda" id="domandaNote">Hai sentito tre note?</p>
+      <div class="riga" role="group" aria-labelledby="domandaNote">
+        <button type="button" class="btn pri" id="sentito">Sì, sentite</button>
+        <button type="button" class="btn" id="nonSentito">No, niente</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="carta" id="fine" hidden>
+    <p class="passo">Risultato</p>
+    <p class="verdetto" id="verdetto"></p>
+    <ul class="esiti" id="esiti"></ul>
+    <button type="button" class="btn acc grande" id="copia"><span id="copiaTesto">Copia il risultato</span></button>
+    <textarea id="testoRis" readonly aria-label="Risultato da copiare" spellcheck="false"></textarea>
+    <p class="poi" id="poi1"></p>
+    <p class="poi">Il momento migliore per la prova: <b>quando un'altra app è appena rimasta muta</b>. Apri subito questa pagina e ripeti.</p>
+    <button type="button" class="btn grande" id="ricomincia">Ricomincia</button>
+  </section>
+</main>
+
+<script src="lib/suono-file.js"></script>
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  try { var tema = localStorage.getItem('convertitore-abc-tema'); if (tema === 'neutro' || tema === 'strumento') document.documentElement.setAttribute('data-tema', tema); } catch (e) { /* niente */ }
+
+  /* ---------- dove siamo ---------- */
+  var nav = window.navigator, ua = nav.userAgent || '';
+  var comeApp = nav.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  function sistema() {
+    var ios = ua.match(/OS (\d+)[_.](\d+)(?:[_.](\d+))? like Mac OS X/), saf = ua.match(/Version\/(\d+(?:\.\d+)?)/);
+    var pezzi = [];
+    if (/iPhone|iPod/.test(ua)) pezzi.push('iPhone');
+    else if (/iPad/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1)) pezzi.push('iPad');
+    else if (/Android/.test(ua)) pezzi.push('Android');
+    else pezzi.push('computer');
+    if (ios) pezzi.push('iOS ' + ios[1] + '.' + ios[2]);
+    var and = ua.match(/Android (\d+(?:\.\d+)?)/); if (and) pezzi.push(and[1]);
+    if (saf && /Safari/.test(ua) && !/Chrome|CriOS|FxiOS|EdgiOS/.test(ua)) pezzi.push('Safari ' + saf[1]);
+    else { var cr = ua.match(/(?:Chrome|CriOS)\/(\d+)/), fx = ua.match(/(?:Firefox|FxiOS)\/(\d+)/); if (cr) pezzi.push('Chrome ' + cr[1]); else if (fx) pezzi.push('Firefox ' + fx[1]); }
+    return pezzi.join(' · ');
+  }
+  $('datoModo').textContent = comeApp ? 'app dalla schermata Home' : 'pagina nel browser';
+  $('datoSistema').textContent = sistema();
+
+  /* ---------- le prove ---------- */
+  var NOTE = [60, 64, 67], PASSO = 0.32;         // do, mi, sol
+  var PROVE = [
+    { id: 'file', nome: 'File audio', testo: 'Il modo nuovo: il suono è un file, come una canzone.' },
+    { id: 'file2', nome: 'File audio, seconda strada', testo: 'Lo stesso file, consegnato al telefono in un altro modo.' },
+    { id: 'ritardo', nome: 'File audio in ritardo', testo: 'Il suono parte quasi un secondo dopo il tocco.' },
+    { id: 'web', nome: 'Web Audio', testo: 'Il modo vecchio: quello che su iPhone a volte resta muto.' },
+    { id: 'web2', nome: 'Web Audio, sessione rinnovata', testo: 'Il modo vecchio, con un rimedio trovato in rete.' }
+  ];
+  var SF = window.SuonoFile, lettore = null, suonoBlob = null, suonoData = null;
+  var silenzioso = '', indice = 0, risposte = [], tecnica = [], inCorso = null, ultimoTesto = '';
+
+  function preparaSuoni() {
+    if (!SF || suonoBlob) return;
+    var ev = [];
+    for (var i = 0; i < NOTE.length; i++) ev.push({ t: i * PASSO, d: PASSO * 0.9, p: NOTE[i], v: 110, prog: 73 });
+    suonoBlob = SF.rendi(ev, { subito: true });
+    // la stessa musica come indirizzo "data:", preparata prima del tocco
+    if (suonoBlob && suonoBlob.blob && window.FileReader) {
+      try {
+        var fr = new FileReader();
+        fr.onload = function () { suonoData = { url: fr.result, blob: null, bytes: null, durata: suonoBlob.durata, attesa: suonoBlob.attesa }; };
+        fr.readAsDataURL(suonoBlob.blob);
+      } catch (e) { /* resta senza */ }
+    }
+  }
+  function ms(t0) { return (Date.now() - t0) + ' ms'; }
+  function sec(x) { return (Math.round((x || 0) * 100) / 100).toFixed(2); }
+
+  // suona il file con l'elemento <audio>; modo: 'blob', 'data', 'ritardo'
+  function provaFile(modo, fatto) {
+    var r = { voci: [] }, t0 = Date.now(), chiusa = false, limite = null, tardi = null;
+    function chiudi(esito) {
+      if (chiusa) return; chiusa = true;
+      clearTimeout(limite); clearTimeout(tardi);
+      r.voci.push('esito: ' + esito);
+      try { if (lettore) { r.voci.push('arrivato a ' + sec(lettore.tempo()) + ' di ' + sec(suonoBlob ? suonoBlob.durata : 0) + ' s'); r.voci.push('passi: ' + lettore.registro().join(' > ')); lettore.togli(); lettore = null; } } catch (e) { /* niente */ }
+      r.esito = esito;
+      fatto(r);
+    }
+    r.ferma = function () { chiudi('interrotta'); };
+    if (!SF || !window.Blob) { chiudi('questo browser non ha quello che serve'); return r; }
+    // un elemento <audio> nuovo per ogni prova: nessuna prova eredita il permesso di suonare da quella prima
+    try { if (lettore) lettore.togli(); lettore = new SF.Lettore(); } catch (e) { lettore = null; chiudi('non crea l\'elemento audio'); return r; }
+    var audio = modo === 'data' ? suonoData : suonoBlob;
+    if (!audio) { chiudi(modo === 'data' ? 'file "data" non pronto' : 'file non creato'); return r; }
+    if (modo !== 'data' && !audio.url) r.voci.push('indirizzo blob assente');
+    var richiami = {
+      inizio: function () { r.voci.push('partito dopo ' + ms(t0)); },
+      fine: function (esito) { chiudi(esito); }
+    };
+    limite = setTimeout(function () { chiudi('non finisce (stato: ' + lettore.stato() + ')'); }, 7000);
+    if (modo === 'ritardo') {
+      lettore.prepara();
+      tardi = setTimeout(function () { if (!chiusa) lettore.suona(audio, richiami); }, 800);
+    } else lettore.suona(audio, richiami);
+    return r;
+  }
+
+  // suona con Web Audio; rinnova: prima cambia e rimette il tipo della sessione audio
+  function provaWeb(rinnova, fatto) {
+    var r = { voci: [] }, t0 = Date.now(), chiusa = false, ctx = null, timer = [];
+    var AC = window.AudioContext || window.webkitAudioContext, as = nav.audioSession;
+    function foto(quando) { try { r.voci.push(quando + ': ' + ctx.state + ', orologio ' + sec(ctx.currentTime) + (as && as.state ? ', sessione ' + as.state : '')); } catch (e) { /* niente */ } }
+    function chiudi(esito) {
+      if (chiusa) return; chiusa = true;
+      for (var i = 0; i < timer.length; i++) clearTimeout(timer[i]);
+      if (esito) r.voci.push('esito: ' + esito);
+      r.esito = esito;
+      try { if (ctx && ctx.close) { var p = ctx.close(); if (p && p.then) p.then(function () {}, function () {}); } } catch (e) { /* niente */ }
+      if (rinnova) { try { if (as) as.type = 'auto'; } catch (e2) { /* niente */ } }
+      fatto(r);
+    }
+    r.ferma = function () { chiudi('interrotta'); };
+    if (!AC) { chiudi('Web Audio assente'); return r; }
+    if (rinnova) {
+      if (!as) { r.salta = true; chiudi('questo telefono non ha navigator.audioSession: prova saltata'); return r; }
+      try { as.type = 'auto'; as.type = 'playback'; r.voci.push('sessione: tipo ' + as.type); } catch (e) { r.voci.push('sessione: errore ' + ((e && e.name) || '')); }
+    }
+    try { ctx = new AC(); } catch (e3) { chiudi('non crea il contesto: ' + ((e3 && e3.name) || '')); return r; }
+    foto('alla nascita');
+    var cambi = [];
+    try { ctx.onstatechange = function () { cambi.push(ctx.state + ' a ' + ms(t0)); }; } catch (e4) { /* niente */ }
+    var ripresa = 'mai conclusa';
+    try {
+      var pr = ctx.resume && ctx.resume();
+      if (pr && pr.then) pr.then(function () { ripresa = 'riuscita dopo ' + ms(t0); }, function (e) { ripresa = 'rifiutata (' + ((e && e.name) || '?') + ')'; });
+      else ripresa = 'senza risposta';
+    } catch (e5) { ripresa = 'errore'; }
+    try {
+      var t = ctx.currentTime + 0.12;
+      for (var i = 0; i < NOTE.length; i++) {
+        var o = ctx.createOscillator(), g = ctx.createGain(), a = t + i * PASSO;
+        o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (NOTE[i] - 69) / 12);
+        g.gain.setValueAtTime(0.0001, a); g.gain.linearRampToValueAtTime(0.3, a + 0.03);
+        g.gain.setValueAtTime(0.3, a + PASSO * 0.7); g.gain.linearRampToValueAtTime(0.0001, a + PASSO * 0.95);
+        o.connect(g); g.connect(ctx.destination); o.start(a); o.stop(a + PASSO);
+      }
+    } catch (e6) { r.voci.push('note: errore ' + ((e6 && e6.name) || '')); }
+    timer.push(setTimeout(function () { foto('dopo 0,3 s'); }, 300));
+    timer.push(setTimeout(function () { foto('dopo 1 s'); }, 1000));
+    timer.push(setTimeout(function () {
+      foto('dopo 1,6 s');
+      r.voci.push('ripresa: ' + ripresa);
+      r.voci.push('cambi di stato: ' + (cambi.length ? cambi.join(', ') : 'nessuno'));
+      chiudi('');
+    }, 1600));
+    return r;
+  }
+
+  function esegui(p, fatto) {
+    if (p.id === 'file') return provaFile('blob', fatto);
+    if (p.id === 'file2') return provaFile('data', fatto);
+    if (p.id === 'ritardo') return provaFile('ritardo', fatto);
+    if (p.id === 'web') return provaWeb(false, fatto);
+    return provaWeb(true, fatto);
+  }
+
+  /* ---------- le schermate ---------- */
+  function mostra(quale) {
+    $('inizio').hidden = quale !== 'inizio'; $('prova').hidden = quale !== 'prova'; $('fine').hidden = quale !== 'fine';
+    try { window.scrollTo(0, 0); } catch (e) { /* niente */ }
+  }
+  function mostraProva() {
+    var p = PROVE[indice];
+    $('passo').textContent = 'Prova ' + (indice + 1) + ' di ' + PROVE.length;
+    $('provaTitolo').textContent = p.nome;
+    $('provaTesto').textContent = p.testo;
+    $('risposta').hidden = true;
+    $('suona').disabled = false; $('suona').className = 'btn acc grande'; $('suonaTesto').textContent = 'Suona';
+    mostra('prova');
+  }
+  function suonaOra() {
+    if (inCorso) return;
+    var p = PROVE[indice], mioIndice = indice;
+    $('suona').disabled = true; $('suonaTesto').textContent = 'Suono…';
+    inCorso = esegui(p, function (r) {
+      inCorso = null;
+      if (mioIndice !== indice || $('prova').hidden) return;
+      if (!tecnica[mioIndice]) tecnica[mioIndice] = [];
+      if (r.esito !== 'interrotta' || !tecnica[mioIndice].length) tecnica[mioIndice].push(r.voci.join('; '));
+      if (r.salta) { risposte[mioIndice] = 'saltata'; avanti(); return; }
+      $('suona').disabled = false; $('suona').className = 'btn grande'; $('suonaTesto').textContent = 'Suona di nuovo';
+      $('risposta').hidden = false;
+    });
+  }
+  function avanti() {
+    indice++;
+    if (indice < PROVE.length) mostraProva(); else mostraFine();
+  }
+  function rispondi(si) {
+    if (inCorso) { try { inCorso.ferma(); } catch (e) { /* niente */ } }
+    try { if (nav.vibrate) nav.vibrate(8); } catch (e2) { /* niente */ }
+    risposte[indice] = si ? 'sentita' : 'non sentita';
+    avanti();
+  }
+
+  function testoRisultato() {
+    var d = new Date(), due = function (n) { return (n < 10 ? '0' : '') + n; }, as = nav.audioSession, righe = [];
+    righe.push('PROVA AUDIO (convertitore-abc) ' + d.getFullYear() + '-' + due(d.getMonth() + 1) + '-' + due(d.getDate()) + ' ' + due(d.getHours()) + ':' + due(d.getMinutes()));
+    righe.push('Aperta come: ' + (comeApp ? 'app dalla schermata Home' : 'pagina nel browser'));
+    righe.push('Sistema: ' + sistema());
+    righe.push('Silenzioso: ' + silenzioso);
+    righe.push('audioSession: ' + (as ? 'presente, tipo ' + as.type + (as.state ? ', stato ' + as.state : '') : 'assente'));
+    for (var i = 0; i < PROVE.length; i++) {
+      righe.push((i + 1) + '. ' + PROVE[i].nome + ': ' + (risposte[i] || 'non fatta').toUpperCase());
+      var giri = tecnica[i] || [];
+      for (var k = 0; k < giri.length && k < 4; k++) righe.push('   ' + (giri.length > 1 ? 'ascolto ' + (k + 1) + ': ' : '') + giri[k]);
+    }
+    righe.push('Browser: ' + ua);
+    return righe.join('\n');
+  }
+  function mostraFine() {
+    var file = risposte[0] === 'sentita', web = risposte[3] === 'sentita', v;
+    if (file && !web) v = silenzioso === 'no' ? 'Il file audio suona, Web Audio no: qui c\'è proprio il difetto, e il modo nuovo lo aggira.' : 'Il file audio suona, Web Audio no. Con il silenzioso inserito Web Audio tace sempre: per esserne sicuri ripeti senza silenzioso.';
+    else if (file && web) v = 'Adesso qui suonano tutti e due i modi: il telefono in questo momento non è bloccato.';
+    else if (!file && web) v = 'Strano: Web Audio suona e il file audio no. Mandami il risultato.';
+    else v = 'Non si è sentito nulla. Controlla il volume e ripeti; se resta muto, mandami il risultato.';
+    $('verdetto').textContent = v;
+    var ul = $('esiti'); ul.innerHTML = '';
+    for (var i = 0; i < PROVE.length; i++) {
+      var li = document.createElement('li'), n = document.createElement('span'), b = document.createElement('span');
+      n.textContent = PROVE[i].nome;
+      b.className = 'bollo' + (risposte[i] === 'sentita' ? ' si' : risposte[i] === 'non sentita' ? ' no' : '');
+      b.textContent = risposte[i] === 'sentita' ? 'sentita' : risposte[i] === 'non sentita' ? 'muta' : 'saltata';
+      li.appendChild(n); li.appendChild(b); ul.appendChild(li);
+    }
+    ultimoTesto = testoRisultato();
+    $('testoRis').value = ultimoTesto;
+    $('copiaTesto').textContent = 'Copia il risultato';
+    $('poi1').innerHTML = comeApp
+      ? 'Questa era la prova <b>come app</b>. Se non l\'hai già fatta, ripetila anche da Safari.'
+      : 'Questa era la prova <b>nel browser</b>. Ora falla come app: tocca Condividi, poi <b>Aggiungi alla schermata Home</b>, apri l\'icona nuova e ripeti.';
+    mostra('fine');
+  }
+  function copia() {
+    function fatto(ok) {
+      $('copiaTesto').textContent = ok ? 'Copiato: incollalo nella chat' : 'Tieni premuto sul testo e copia';
+      if (!ok) { try { $('testoRis').focus(); $('testoRis').select(); $('testoRis').setSelectionRange(0, 99999); } catch (e) { /* niente */ } }
+      try { if (ok && nav.vibrate) nav.vibrate([10, 40, 16]); } catch (e2) { /* niente */ }
+    }
+    function vecchio() {
+      var ok = false;
+      try { var t = $('testoRis'); t.focus(); t.select(); t.setSelectionRange(0, 99999); ok = document.execCommand('copy'); t.blur(); } catch (e) { ok = false; }
+      fatto(ok);
+    }
+    if (nav.clipboard && nav.clipboard.writeText) nav.clipboard.writeText(ultimoTesto).then(function () { fatto(true); }, vecchio);
+    else vecchio();
+  }
+
+  /* ---------- tocchi ---------- */
+  var scelte = document.querySelectorAll('[data-sil]');
+  for (var i = 0; i < scelte.length; i++) (function (b) {
+    b.addEventListener('click', function () {
+      silenzioso = b.getAttribute('data-sil');
+      try { if (nav.vibrate) nav.vibrate(8); } catch (e) { /* niente */ }
+      preparaSuoni();
+      indice = 0; risposte = []; tecnica = [];
+      mostraProva();
+    });
+  })(scelte[i]);
+  $('suona').addEventListener('click', suonaOra);
+  $('sentito').addEventListener('click', function () { rispondi(true); });
+  $('nonSentito').addEventListener('click', function () { rispondi(false); });
+  $('copia').addEventListener('click', copia);
+  $('ricomincia').addEventListener('click', function () { mostra('inizio'); });
+  // se la pagina va in secondo piano si ferma tutto: nessun suono resta aperto
+  function fermaTutto() { if (inCorso) { try { inCorso.ferma(); } catch (e) { /* niente */ } } }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) fermaTutto(); });
+  window.addEventListener('pagehide', fermaTutto);
+  setTimeout(preparaSuoni, 50);
+})();
+</script>
+</body>
+</html>

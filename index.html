@@ -138,6 +138,8 @@ h1{font-size:18px;line-height:1.15;margin:0;letter-spacing:-.01em}
 
 /* ---------- impaginazione ---------- */
 main{max-width:1440px;margin:0 auto;padding:0 14px 104px}
+.piede{margin:14px 0 0;text-align:center;font-size:13px;color:var(--ink2)}
+.piede a{display:inline-block;padding:15px 10px;color:inherit;text-decoration:underline;text-underline-offset:3px}
 .lato>*+*{margin-top:12px}
 .carta{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
 
@@ -246,7 +248,8 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
 
 /* computer: due colonne, tutto visibile */
 @media (min-width:900px){
-  main{display:grid;grid-template-columns:430px minmax(0,1fr);grid-gap:16px;gap:16px;align-items:start;padding-bottom:28px}
+  main{display:grid;grid-template-columns:430px minmax(0,1fr);grid-gap:16px;gap:16px;align-items:start;padding-bottom:12px}
+  .piede{grid-column:1/-1;margin:0}
   .lato{position:-webkit-sticky;position:sticky;top:12px;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;
     height:calc(100vh - 76px);overflow-y:auto;overscroll-behavior:contain}
   .lato>*{-webkit-flex:none;flex:none}
@@ -355,6 +358,7 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
       <span class="attesa" id="attesa">Disegno lo spartito…</span>
     </section>
   </div>
+  <p class="piede"><a href="prova-audio.html">Prova audio</a><a href="https://github.com/Lorenzomeravillia/convertitore-abc">Codice su GitHub</a></p>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"><p id="toastTesto"></p><button type="button" class="btn" id="annulla">Annulla</button><i class="barra" id="barra"></i></div>
@@ -363,6 +367,7 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
 <script src="lib/abcjs-basic-min.js"></script>
 <script src="lib/fflate.js"></script>
 <script src="convert.js"></script>
+<script src="lib/suono-file.js"></script>
 <script>
 (function () {
   'use strict';
@@ -622,7 +627,7 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
   if (!window.matchMedia || !window.matchMedia('(hover:hover) and (pointer:fine)').matches) $('notaTrascina').hidden = true;
 
   /* ---------- spartito ---------- */
-  var tune = null, attesaDisegno = false, timerDisegno = null;
+  var tune = null, testoTune = null, attesaDisegno = false, timerDisegno = null;
   function coloreSel() { var c = getComputedStyle(document.documentElement).getPropertyValue('--sel'); return (c || '#ff4f00').trim(); }
   function disegna() {
     clearTimeout(timerDisegno);
@@ -637,6 +642,7 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
     timerDisegno = setTimeout(disegnaOra, 30);
   }
   function disegnaOra() {
+    clearTimeout(timerDisegno); clearTimeout(timerTesto);     // disegno adesso: un ridisegno in attesa fermerebbe l'ascolto appena partito
     fermaAscolto();
     var box = $('partitura'), w = box.clientWidth || 320;
     var p = { responsive: 'resize', add_classes: false, selectionColor: coloreSel(), dragging: false,
@@ -650,10 +656,12 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
       p.paddingleft = 4; p.paddingright = 4;
     }
     var tunes = null;
-    try { tunes = window.ABCJS.renderAbc(box, ta.value, p); } catch (e) { tunes = null; }
+    testoTune = ta.value;
+    try { tunes = window.ABCJS.renderAbc(box, testoTune, p); } catch (e) { tunes = null; }
     tune = tunes && tunes[0] ? tunes[0] : null;
     $('attesa').classList.remove('on');
     aggiornaStato(tune);
+    programmaSuono();
   }
   function aggiornaStato(t) {
     var el = $('statoAbc');
@@ -692,45 +700,11 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
     if (eraPiccolo || ePiccolo) { clearTimeout(timerTesto); timerTesto = setTimeout(disegna, 250); }
   });
 
-  /* ---------- ascolto: piccolo sintetizzatore (niente suoni da scaricare) ---------- */
-  var ctx = null, gioca = null;
-  function audio() {
-    if (!ctx) {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      ctx = new AC();
-      var comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 4;
-      comp.connect(ctx.destination);
-      ctx.comp = comp;
-    }
-    if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
-    return ctx;
-  }
-  function pizzicato(prog) { return (prog >= 0 && prog <= 15) || (prog >= 24 && prog <= 31) || prog === 45 || prog === 46 || (prog >= 104 && prog <= 108); }
-  function suonaNota(c, ev, t0, vol) {
-    var f = 440 * Math.pow(2, (ev.p - 69) / 12);
-    var t = t0 + ev.t, d = Math.max(0.05, ev.d * 0.96);
-    var g = c.createGain(), o1 = c.createOscillator(), o2 = c.createOscillator(), g2 = c.createGain();
-    o1.frequency.value = f; o2.frequency.value = f * 2;
-    var v = vol * (ev.v / 127);
-    g.gain.setValueAtTime(0.0001, t);
-    if (pizzicato(ev.prog)) {
-      o1.type = 'triangle'; o2.type = 'sine'; g2.gain.value = 0.35;
-      var coda = Math.min(2.4, Math.max(0.5, d + 0.5));
-      g.gain.exponentialRampToValueAtTime(v * 1.3, t + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0005, t + coda);
-      o1.start(t); o2.start(t); o1.stop(t + coda + 0.05); o2.stop(t + coda + 0.05);
-    } else {
-      o1.type = 'triangle'; o2.type = 'sine'; g2.gain.value = 0.18;
-      var att = Math.min(0.05, d / 3);
-      g.gain.exponentialRampToValueAtTime(v, t + att);
-      g.gain.setValueAtTime(v, t + Math.max(att, d - 0.06));
-      g.gain.exponentialRampToValueAtTime(0.0005, t + d + 0.09);
-      o1.start(t); o2.start(t); o1.stop(t + d + 0.12); o2.stop(t + d + 0.12);
-    }
-    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(gioca.uscita);
-  }
+  /* ---------- ascolto ----------
+     Il suono si calcola in un file in memoria e lo suona un normale elemento <audio> (lib/suono-file.js).
+     Niente Web Audio: su iPhone, nelle app aperte dalla schermata Home, a volte resta muto (docs/audio-iphone.md).
+     Il file si prepara in anticipo, poco dopo ogni disegno dello spartito, così al tocco su Ascolta parte subito. */
+  var lettore = null, gioca = null, pronto = null, inCalcolo = null, timerSuono = null;
   function tempoBattiti(t) {
     var len = t.getBeatLength ? t.getBeatLength() : 0.25;
     var haQ = !!(t.metaText && t.metaText.tempo && t.metaText.tempo.bpm);
@@ -738,13 +712,9 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
     bpm = Math.max(20, Math.round(bpm));
     return { bpm: bpm, secIntero: 60 / bpm / len };
   }
-  function avviaAscolto() {
-    if (!tune) { messaggio('Prima serve uno spartito valido.'); return; }
-    var c = audio();
-    if (!c) { messaggio('Questo browser non può suonare.'); return; }
-    var dati;
-    try { dati = tune.setUpAudio({ chordsOff: true }); } catch (e) { messaggio('Non riesco a preparare l\'ascolto.'); return; }
-    var tb = tempoBattiti(tune), eventi = [], nTracce = 0;
+  function noteDaSuonare(t) {
+    var dati = t.setUpAudio({ chordsOff: true });
+    var tb = tempoBattiti(t), eventi = [], nTracce = 0;
     dati.tracks.forEach(function (tr) {
       var prog = 0, conta = 0;
       tr.forEach(function (e) {
@@ -756,26 +726,72 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
       });
       if (conta) nTracce++;
     });
-    if (!eventi.length) { messaggio('Non ci sono note da suonare.'); return; }
-    eventi.sort(function (a, b) { return a.t - b.t; });
-    var vol = 0.22 / Math.sqrt(Math.max(1, nTracce));
-    var t0 = c.currentTime + 0.15, i = 0, fine = 0;
-    eventi.forEach(function (e) { fine = Math.max(fine, e.t + e.d); });
-    var uscita = c.createGain(); uscita.gain.value = 0.9; uscita.connect(c.comp);
-    gioca = { timer: null, cursore: null, t0: t0, fine: fine, uscita: uscita };
-    function programma() {
-      if (!gioca) return;
-      var fino = c.currentTime - t0 + 0.6;
-      while (i < eventi.length && eventi[i].t < fino) { suonaNota(c, eventi[i], t0, vol); i++; }
-      if (c.currentTime - t0 > fine + 0.4) { fermaAscolto(); return; }
+    eventi.sort(function (x, y) { return x.t - y.t; });
+    return { eventi: eventi, tracce: nTracce, bpm: tb.bpm };
+  }
+  // Prepara il file del suono per lo spartito disegnato. fatto(p): p.audio, oppure p.vuoto, oppure null se non riesce.
+  function preparaSuono(fatto) {
+    var testo = testoTune;
+    if (!tune || !window.SuonoFile) { if (fatto) fatto(null); return; }
+    if (pronto && pronto.testo === testo) { if (fatto) fatto(pronto); return; }
+    if (inCalcolo && inCalcolo.testo === testo) { if (fatto) inCalcolo.attese.push(fatto); return; }
+    if (inCalcolo) { inCalcolo.lavoro.annullato = true; inCalcolo = null; }
+    var dati;
+    try { dati = noteDaSuonare(tune); } catch (e) { if (fatto) fatto(null); return; }
+    function fine(p) {
+      if (pronto && pronto.audio) window.SuonoFile.libera(pronto.audio);
+      pronto = p;
     }
-    programma();
-    gioca.timer = setInterval(programma, 90);
-    // note evidenziate mentre suonano
+    if (!dati.eventi.length) { fine({ testo: testo, vuoto: true }); if (fatto) fatto(pronto); return; }
+    var mio = inCalcolo = { testo: testo, attese: fatto ? [fatto] : [], lavoro: null };
+    mio.lavoro = window.SuonoFile.rendi(dati.eventi, { tracce: dati.tracce }, function (audio) {
+      if (inCalcolo !== mio) { window.SuonoFile.libera(audio); return; }
+      inCalcolo = null;
+      fine(audio ? { testo: testo, audio: audio, bpm: dati.bpm } : null);
+      mio.attese.forEach(function (f) { f(pronto); });
+    });
+  }
+  function programmaSuono() {
+    clearTimeout(timerSuono);
+    if (!tune) return;
+    timerSuono = setTimeout(function () { if (!gioca) preparaSuono(null); }, 600);
+  }
+  function avviaAscolto() {
+    if (!tune) { messaggio('Prima serve uno spartito valido.'); return; }
+    if (!window.SuonoFile || !window.Blob || !document.createElement('audio').play) { messaggio('Questo browser non può suonare.'); return; }
+    if (!lettore) lettore = new window.SuonoFile.Lettore({ app: 'Convertitore ABC' });
+    clearTimeout(timerSuono);
+    var io = gioca = { cursore: null, prec: null, occhio: null };
+    statoAscolto(true);
+    if (pronto && pronto.testo === testoTune) { parti(io, pronto); return; }
+    // Il file non è ancora pronto. Siamo dentro il tocco: un istante di silenzio autorizza l'elemento a suonare tra poco.
+    lettore.prepara();
+    $('ascoltaTesto').textContent = 'Preparo…';
+    preparaSuono(function (p) {
+      if (gioca !== io) return;
+      $('ascoltaTesto').textContent = 'Ferma';
+      parti(io, p);
+    });
+  }
+  function parti(io, p) {
+    if (!p || p.vuoto) { fermaAscolto(); messaggio(p ? 'Non ci sono note da suonare.' : 'Non riesco a preparare l\'ascolto.'); return; }
+    lettore.suona(p.audio, {
+      titolo: (tune && tune.metaText && tune.metaText.title) || '',
+      inizio: function () { if (gioca === io) evidenzia(io, p); },
+      fine: function (esito) {
+        if (gioca !== io) return;
+        fermaAscolto();
+        if (esito === 'gesto') messaggio('Tocca di nuovo Ascolta per far partire il suono.');
+        else if (esito === 'errore') messaggio('Qui il suono non parte. Apri "Prova audio", in fondo alla pagina.');
+      }
+    });
+  }
+  // note evidenziate mentre suonano: partono quando il file arriva davvero alla prima nota
+  function evidenzia(io, p) {
     try {
       var prec = [], ultimaRiga = null;
-      gioca.cursore = new window.ABCJS.TimingCallbacks(tune, {
-        qpm: tb.bpm,
+      io.cursore = new window.ABCJS.TimingCallbacks(tune, {
+        qpm: p.bpm,
         eventCallback: function (ev) {
           prec.forEach(function (el) { el.classList.remove('suona'); }); prec = [];
           if (!ev) return;
@@ -783,17 +799,16 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
           if (ev.top !== ultimaRiga && prec.length) { ultimaRiga = ev.top; seguiRiga(prec[0]); }
         }
       });
-      gioca.prec = function () { prec.forEach(function (el) { el.classList.remove('suona'); }); prec = []; };
-      setTimeout(function () { if (gioca && gioca.cursore) gioca.cursore.start(); }, 150);
+      io.prec = function () { prec.forEach(function (el) { el.classList.remove('suona'); }); prec = []; };
+      var attesa = p.audio.attesa;
+      (function aspetta() {
+        if (gioca !== io) return;
+        var avanti = lettore.tempo() - attesa;
+        if (avanti >= -0.02) { if (avanti > 0.03) io.cursore.start(avanti, 'seconds'); else io.cursore.start(); return; }
+        io.occhio = setTimeout(aspetta, 16);
+      })();
     } catch (e) { /* l'evidenziazione e' facoltativa */ }
-    statoAscolto(true);
-    if (/iP(hone|ad|od)/.test(navigator.userAgent || '') && !sessionStorageGet('suggerimentoSilenzioso')) {
-      messaggio('Non senti nulla? Controlla che l\'iPhone non sia in silenzioso.');
-      sessionStorageSet('suggerimentoSilenzioso', '1');
-    }
   }
-  function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
-  function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* niente */ } }
   function seguiRiga(el) {
     if ($('pannelloSpartito').hidden) return;
     var r = el.getBoundingClientRect(), h = window.innerHeight || 600;
@@ -802,15 +817,13 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
   }
   function fermaAscolto() {
     if (!gioca) return;
-    clearInterval(gioca.timer);
-    try { if (gioca.cursore) gioca.cursore.stop(); } catch (e) { /* niente */ }
-    if (gioca.prec) gioca.prec();
-    // spegne subito anche le note gia' programmate: si stacca la loro uscita
-    var u = gioca.uscita;
-    gioca = null;
-    try { u.gain.setTargetAtTime(0, ctx.currentTime, 0.015); } catch (e) { /* niente */ }
-    setTimeout(function () { try { u.disconnect(); } catch (e) { /* niente */ } }, 250);
+    var io = gioca; gioca = null;
+    clearTimeout(io.occhio);
+    try { if (io.cursore) io.cursore.stop(); } catch (e) { /* niente */ }
+    if (io.prec) io.prec();
+    if (lettore) lettore.ferma();
     statoAscolto(false);
+    programmaSuono();
   }
   function statoAscolto(on) {
     $('ascolta').setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -822,9 +835,12 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
     vibra(6);
     if (gioca) { fermaAscolto(); return; }
     if (!largo.matches && $('pannelloSpartito').hidden) mostraScheda('spartito');
-    if (attesaDisegno || !tune) { disegnaOra(); }
+    if (attesaDisegno || !tune || ta.value !== testoTune) { disegnaOra(); }
     avviaAscolto();
   });
+  // quando l'app va in secondo piano il suono si ferma: il telefono non resta con l'audio aperto
+  document.addEventListener('visibilitychange', function () { if (document.hidden) fermaAscolto(); });
+  window.addEventListener('pagehide', function () { fermaAscolto(); });
 
   /* ---------- copia e scarica ---------- */
   function copiato(ok) {

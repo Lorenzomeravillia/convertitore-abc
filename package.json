@@ -9,7 +9,7 @@
     "url": "https://github.com/Lorenzomeravillia/convertitore-abc.git"
   },
   "scripts": {
-    "test": "node test/esegui.js",
+    "test": "node test/esegui.js && node test/suono.js",
     "file-unico": "node strumenti/file-unico.js"
   },
   "devDependencies": {

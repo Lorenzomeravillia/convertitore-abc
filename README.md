@@ -43,9 +43,12 @@ Due stili: **Strumento** e **Neutro**; entrambi seguono chiaro/scuro del disposi
 | `convert.js` | il convertitore (funziona anche in Node: `require('./convert.js').convert(nome, bytes, opzioni)`) |
 | `favicon.ico`, `icon.svg`, `apple-touch-icon.png` | l'icona (la stessa nota del logo): schede del browser e schermata Home di iPhone |
 | `lib/` | abcjs (spartito e lettura per l'ascolto), fflate (apre i `.mscz`), caratteri Geist, licenze |
+| `lib/suono-file.js` | l'ascolto: calcola il suono in un file in memoria e lo fa suonare a un elemento `<audio>`. Riusabile in altre app |
+| `prova-audio.html` | pagina di prova del suono, da aprire sul telefono (collegamento "Prova audio" in fondo alla pagina) |
+| `docs/audio-iphone.md` | perché su iPhone l'ascolto non usa Web Audio, e come riusare la stessa strada |
 | `Convertitore_ABC.html` | tutto in un file solo, da aprire anche senza internet |
 | `strumenti/file-unico.js` | rigenera `Convertitore_ABC.html` da `index.html`: `npm run file-unico` |
-| `test/` | prova automatica con uno spartito di prova |
+| `test/` | prove automatiche: conversione di uno spartito di prova e controllo del suono |
 | `LICENSE` | licenza MIT |
 
 ## Prova automatica
@@ -58,6 +61,8 @@ npm test
 Converte `test/prova_funzioni.mscx` (terzine, quintina, abbellimento, legature, due voci, ritornello con 1ª e 2ª
 volta, cambi di tonalità, tempo e chiave, testo su due strofe) e controlla che il risultato sia quello atteso e che
 abcjs lo legga senza avvisi. Dopo una modifica voluta al convertitore: `node test/esegui.js --aggiorna`.
+
+Poi `test/suono.js` calcola alcune note e misura dentro il file audio altezza, attacco e livello.
 
 ## Usare il convertitore nel proprio codice
 
@@ -75,10 +80,21 @@ console.log(r.summary);    // titolo, battute, tempo, righi
 Opzioni: `barsPerLine` (battute per riga); solo per `.myr`, `keyFifths` (alterazioni in chiave, da -7 a 7) e
 `keyMode` (`'major'` o `'minor'`) per scegliere la tonalità invece di farla dedurre.
 
+## L'ascolto su iPhone
+
+Su iPhone le web app, soprattutto quelle aperte dalla schermata Home, possono restare mute: è un difetto di iPhone
+che riguarda Web Audio, lo strumento usato di solito per i suoni. Questa pagina lo aggira **senza usare Web Audio**:
+calcola il suono da sola, lo mette in un file in memoria e lo fa suonare a un normale elemento `<audio>`, come una
+canzone. Tutto sta in `lib/suono-file.js`, che si può copiare in un'altra app.
+
+La storia, le fonti, cosa è stato verificato e come riusarlo: [docs/audio-iphone.md](docs/audio-iphone.md).
+Per provare sul proprio telefono: [Prova audio](https://convertitore-abc.vercel.app/prova-audio.html).
+
 ## Limiti noti
 
-- L'ascolto usa un piccolo sintetizzatore interno (nessun suono da scaricare): serve per controllare le note, non per
-  un ascolto realistico. Su iPhone non si sente nulla se il telefono è in silenzioso.
+- L'ascolto usa un suono sintetico calcolato dalla pagina (nessun suono da scaricare): serve per controllare le note,
+  non per un ascolto realistico.
+- La strada scelta per l'ascolto su iPhone è provata su telefoni simulati, non ancora su un iPhone vero.
 - Le note che passano da un rigo all'altro (pianoforte) restano nel rigo di origine.
 - Strumenti traspositori: le note sono scritte in suono reale.
 - Intavolature: saltate (le note sono già nel rigo normale).

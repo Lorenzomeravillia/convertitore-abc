@@ -37,6 +37,10 @@ html = html.replace(/(<link\s+rel="(?:icon|apple-touch-icon)"[^>]*?\shref=")([^"
   return prima + 'data:' + tipo + ';base64,' + fs.readFileSync(p).toString('base64') + dopo;
 });
 
+// la pagina "Prova audio" non sta dentro il file unico: il collegamento punta a quella in rete
+var sito = JSON.parse(fs.readFileSync(path.join(radice, 'package.json'), 'utf8')).homepage || '';
+if (sito) html = html.replace(/href="(prova-audio\.html)"/g, function (tutto, pagina) { return 'href="' + sito.replace(/\/?$/, '/') + pagina + '"'; });
+
 if (mancanti.length) { console.error('File non trovati: ' + mancanti.join(', ')); process.exit(1); }
 var uscita = path.join(radice, 'Convertitore_ABC.html');
 fs.writeFileSync(uscita, html);
