@@ -3,7 +3,7 @@
   "private": true,
   "description": "Converte spartiti MuseScore (.mscz, .mscx) e Harmony Assistant (.myr) in notazione ABC, nel browser.",
   "license": "MIT",
-  "homepage": "https://lorenzomeravillia.github.io/convertitore-abc/",
+  "homepage": "https://convertitore-abc.vercel.app/",
   "repository": {
     "type": "git",
     "url": "https://github.com/Lorenzomeravillia/convertitore-abc.git"

@@ -1,4 +1,4 @@
-// Crea Convertitore_ABC.html: la pagina con script e fogli di stile messi dentro, da aprire anche senza internet.
+// Crea Convertitore_ABC.html: la pagina con script, fogli di stile e icone messi dentro, da aprire anche senza internet.
 // Uso: node strumenti/file-unico.js   (oppure: npm run file-unico)
 'use strict';
 var fs = require('fs');
@@ -26,6 +26,15 @@ html = html.replace(/<link\s+rel="stylesheet"\s+href="([^":]+)"\s*\/?>/g, functi
   var css = leggi(href);
   if (css === null) return tutto;
   return '<style>' + css + '</style>';
+});
+
+// icone (<link rel="icon"> e <link rel="apple-touch-icon">)  ->  dentro il file come data URI
+var TIPI = { '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml' };
+html = html.replace(/(<link\s+rel="(?:icon|apple-touch-icon)"[^>]*?\shref=")([^":]+)(")/g, function (tutto, prima, href, dopo) {
+  var p = path.join(radice, href), tipo = TIPI[path.extname(href).toLowerCase()];
+  if (!tipo) return tutto;
+  if (!fs.existsSync(p)) { mancanti.push(href); return tutto; }
+  return prima + 'data:' + tipo + ';base64,' + fs.readFileSync(p).toString('base64') + dopo;
 });
 
 if (mancanti.length) { console.error('File non trovati: ' + mancanti.join(', ')); process.exit(1); }

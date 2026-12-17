@@ -7,7 +7,9 @@ Una pagina che trasforma gli spartiti in **notazione ABC**, direttamente nel bro
 
 Il file non viene inviato a nessuno: la conversione avviene sul dispositivo.
 
-**Provala:** https://lorenzomeravillia.github.io/convertitore-abc/
+**Provala:** https://convertitore-abc.vercel.app/ (la stessa pagina è anche su https://lorenzomeravillia.github.io/convertitore-abc/)
+
+Su iPhone, da Safari: **Condividi → Aggiungi alla schermata Home** per averla come un'app, con la sua icona.
 
 <p>
 <img src="docs/telefono.png" alt="La pagina sul telefono, con l'esempio Fra Martino" width="260">
@@ -39,6 +41,7 @@ Due stili: **Strumento** e **Neutro**; entrambi seguono chiaro/scuro del disposi
 |---|---|
 | `index.html` | la pagina (aspetto e comandi) |
 | `convert.js` | il convertitore (funziona anche in Node: `require('./convert.js').convert(nome, bytes, opzioni)`) |
+| `favicon.ico`, `icon.svg`, `apple-touch-icon.png` | l'icona (la stessa nota del logo): schede del browser e schermata Home di iPhone |
 | `lib/` | abcjs (spartito e lettura per l'ascolto), fflate (apre i `.mscz`), caratteri Geist, licenze |
 | `Convertitore_ABC.html` | tutto in un file solo, da aprire anche senza internet |
 | `strumenti/file-unico.js` | rigenera `Convertitore_ABC.html` da `index.html`: `npm run file-unico` |
