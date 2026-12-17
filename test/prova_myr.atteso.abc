@@ -1,0 +1,15 @@
+X:1
+T:Prova myr
+M:3/4
+L:1/8
+Q:"Adagio" 1/4=66
+%%score [Soprano Tenore]
+V:Soprano clef=treble name="Soprano"
+V:Tenore clef=treble-8 name="Tenore"
+K:C
+V:Soprano
+%%MIDI program 52
+C2 D2 E2 | F4 G2 | A3 G F2 | E6 |]  % 1
+V:Tenore
+%%MIDI program 52
+z6 | C4 G2 | A2 G2 F2 | E6 |]  % 1

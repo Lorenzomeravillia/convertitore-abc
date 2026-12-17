@@ -3,7 +3,7 @@
 Una pagina che trasforma gli spartiti in **notazione ABC**, direttamente nel browser:
 
 - **MuseScore**: file `.mscz` e `.mscx` (versioni 3 e 4; le 2 dovrebbero andare, non provate)
-- **Harmony Assistant / Melody Assistant**: file `.myr` (formato ricostruito da un file di prova)
+- **Harmony Assistant / Melody Assistant**: file `.myr`, sia delle versioni più vecchie sia delle più recenti (formato ricostruito da file di prova)
 
 Il file non viene inviato a nessuno: la conversione avviene sul dispositivo.
 
@@ -82,7 +82,8 @@ Opzioni: `barsPerLine` (battute per riga); solo per `.myr`, `keyFifths` (alteraz
 - Le note che passano da un rigo all'altro (pianoforte) restano nel rigo di origine.
 - Strumenti traspositori: le note sono scritte in suono reale.
 - Intavolature: saltate (le note sono già nel rigo normale).
-- `.myr`: tonalità, chiavi e tempo sono dedotti; le alterazioni di cortesia non vengono riportate.
+- `.myr`: tonalità e chiavi sono dedotte (il tenore va in chiave di violino con l'8 sotto); il tempo in chiave (3/4,
+  4/4...) si ricava dal numero di battute; le alterazioni di cortesia e gli accordi sopra il rigo non vengono riportati.
 
 ## Licenza
 

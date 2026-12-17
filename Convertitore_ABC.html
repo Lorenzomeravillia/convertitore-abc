@@ -694,37 +694,69 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
     return { fifths: best.f, mode: cMin > cMaj ? 'minor' : 'major' };
   }
 
+  // durata di una battuta (in tick) -> tempo in chiave: semiminime /4, altrimenti crome /8, altrimenti semicrome /16
+  function meterFromLength(len) {
+    if (!(len > 0)) return null;
+    var units = [[Q, 4], [Q / 2, 8], [Q / 4, 16]];
+    for (var u = 0; u < units.length; u++) {
+      var n = len / units[u][0];
+      if (n === Math.floor(n) && n >= 1 && n <= 16) return { num: n, den: units[u][1] };
+    }
+    return null;
+  }
+  // senza numero di battute: il tempo con meno note a cavallo delle stanghette
+  function guessMeter(staves, total) {
+    var cands = [{ num: 4, den: 4 }, { num: 3, den: 4 }, { num: 2, den: 4 }, { num: 6, den: 8 }], best = null;
+    cands.forEach(function (m, ci) {
+      var blen = m.num * Q * 4 / m.den, cross = 0;
+      staves.forEach(function (s) {
+        var t = 0;
+        s.ev.forEach(function (e) { if (e.midi !== null && Math.floor(t / blen) !== Math.floor((t + e.ticks - 1) / blen)) cross++; t += e.ticks; });
+      });
+      var score = cross * 10 + (total % blen ? 5 : 0) + ci;
+      if (!best || score < best.score) best = { score: score, m: m };
+    });
+    return best.m;
+  }
+
   function convertMyr(bytes, opts) {
     opts = opts || {};
     var warn = [];
     if (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'SOLF') throw new Error('Non è un file .myr di Harmony Assistant (manca la firma SOLF).');
     var d;
     try { d = lzwUnpack(bytes, 17); } catch (e) { throw new Error('Non riesco a decomprimere il file .myr: ' + e.message); }
-    var REC = 37;
-    function isRec(p) { return p + REC <= d.length && d[p + 1] === 0x40 && d[p + 19] === 0xff && d[p + 20] === 0xff; }
-    var blocks = [];
-    for (var p = 4; p < d.length - REC;) {
-      if (isRec(p) && isRec(p + REC)) {
-        var cnt = u32(d, p - 4);
-        if (cnt > 0 && cnt < 20000 && p + cnt * REC <= d.length) { blocks.push([p, cnt]); p += cnt * REC; continue; }
+    // ogni nota occupa 37 byte (versioni più vecchie) o 41 byte (più recenti: il volume è scritto con 4 byte invece di 2)
+    var FORMATI = [{ rec: 37, ff: 19 }, { rec: 41, ff: 21 }];
+    var REC, FF, blocks;
+    function isRec(p) { return p + REC <= d.length && d[p + 1] === 0x40 && d[p + FF] === 0xff && d[p + FF + 1] === 0xff; }
+    for (var fi = 0; fi < FORMATI.length; fi++) {
+      REC = FORMATI[fi].rec; FF = FORMATI[fi].ff; blocks = [];
+      for (var p = 4; p < d.length - REC;) {
+        if (isRec(p) && isRec(p + REC)) {
+          var cnt = (d[p - 2] << 8) | d[p - 1];   // numero di note del rigo, nei 2 byte subito prima
+          if (cnt > 0 && cnt < 20000 && p + cnt * REC <= d.length) { blocks.push([p, cnt]); p += cnt * REC; continue; }
+        }
+        p++;
       }
-      p++;
+      if (blocks.length) break;
     }
     if (!blocks.length) throw new Error('Non ho trovato note nel file .myr: forse è salvato in un formato diverso.');
-    // tabella delle battute
-    var mt = findBytes(d, [0x01, 0, 0, 0, 0, 0, 0xff, 0x02, 0, 0x02, 0, 0x02, 0, -1, -1, 0x2e, 0x2e, 0x2e]);
-    var meters = [];
-    if (mt > 1) {
-      var nbt = (d[mt - 2] << 8) | d[mt - 1];
-      for (var i = 0; i < nbt; i++) {
-        var q = mt + i * 18;
-        if (q + 18 > d.length || d[q + 15] !== 0x2e) break;
-        var a = d[q + 13], b = d[q + 14], den, num;
-        if ([1, 2, 4, 8, 16, 32].indexOf(a) >= 0) { den = a; num = b; } else { den = b; num = a; }
-        meters.push({ num: num || 4, den: den || 4 });
+    // tabella degli accordi: una voce per battuta (nome dell'accordo, oppure "..."), con il numero di voci davanti.
+    // Ogni voce: 01 00 00 00 00 00, 7 byte, 1 byte, lunghezza del nome, nome.
+    var nBars = 0;
+    for (var t0 = 2; t0 < d.length - 15 && !nBars; t0++) {
+      if (d[t0] !== 1 || d[t0 + 1] || d[t0 + 2] || d[t0 + 3] || d[t0 + 4] || d[t0 + 5]) continue;
+      var nt = (d[t0 - 2] << 8) | d[t0 - 1];
+      if (nt < 2 || nt > 5000) continue;
+      var q = t0, k = 0;
+      for (; k < nt; k++) {
+        if (q + 15 > d.length || d[q] !== 1 || d[q + 1] || d[q + 2] || d[q + 3] || d[q + 4] || d[q + 5]) break;
+        var Ln = d[q + 14];
+        if (Ln < 1 || Ln > 40 || q + 15 + Ln > d.length) break;
+        q += 15 + Ln;
       }
+      if (k === nt) nBars = nt;
     }
-    if (!meters.length) { warn.push('Tabella delle battute non trovata: ho usato 4/4.'); }
     var title = decodeStr(d.subarray(5, 5 + d[4])) || '';
     var copy = findBytes(d, [0xc2, 0xa9, 0x20, 0x24, 0x59, 0x20]), copyright = null;
     if (copy >= 0) { var e0 = copy + 6; while (e0 < d.length && d[e0] >= 0x20 && e0 - copy < 200) e0++; copyright = decodeStr(d.subarray(copy + 6, e0)); }
@@ -762,22 +794,36 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
     var autoKey = { fifths: key.fifths, mode: key.mode };
     if (opts.keyFifths !== undefined && opts.keyFifths !== null && opts.keyFifths !== 'auto') key = { fifths: +opts.keyFifths, mode: opts.keyMode === 'minor' || opts.keyMode === 'major' ? opts.keyMode : key.mode };
 
-    // battute
+    // battute: il tempo (3/4, 4/4...) si ricava dalla durata del brano divisa per il numero di battute
     var total = 0; staves.forEach(function (s) { var t = 0; s.ev.forEach(function (e) { t += e.ticks; }); total = Math.max(total, t); });
-    if (!meters.length) meters.push({ num: 4, den: 4 });
-    var barInfo = [], tt = 0, mi = 0;
-    while (mi < meters.length || tt < total) {
-      var m = meters[Math.min(mi, meters.length - 1)];
-      var blen = m.num * Q * 4 / m.den;
-      var prevM = barInfo.length ? barInfo[barInfo.length - 1].meter0 : null;
-      barInfo.push({ len: blen, full: true, meter0: m, meter: (prevM && (prevM.num !== m.num || prevM.den !== m.den)) ? m : null, start: tt });
-      tt += blen; mi++;
-      if (barInfo.length > 5000) break;
+    var meter = null;
+    if (nBars) {   // accetto solo se il numero di battute torna con la durata (al massimo 1/32 di scarto per battuta)
+      var esatta = total / nBars, lung = Math.round(esatta / (Q / 4)) * (Q / 4);
+      if (Math.abs(esatta - lung) <= Q / 8) meter = meterFromLength(lung);
     }
-    var nb = barInfo.length;
+    if (!meter) {
+      meter = guessMeter(staves, total);
+      warn.push('Numero di battute non trovato nel file: il tempo ' + meter.num + '/' + meter.den + ' è dedotto dal ritmo.');
+    }
+    var meters = [meter];
+    var blen = meter.num * Q * 4 / meter.den;
+    var nb = Math.max(nBars, Math.ceil(total / blen - 1e-9), 1);
+    var barInfo = [];
+    for (var bi0 = 0; bi0 < nb && bi0 < 5000; bi0++) barInfo.push({ len: blen, full: true, meter0: meter, meter: null, start: bi0 * blen });
 
-    // tempo
+    // tempo: "9d 80 00 01 00 00 00 <bpm> 3f ff ff ff" (semiminima = bpm); la parola (Andante...) è poco prima, se c'è
     var tempo = null;
+    var tq0 = findBytes(d, [0x9d, 0x80, 0x00, 0x01, 0x00, 0x00, 0x00, -1, 0x3f, 0xff, 0xff, 0xff]);
+    if (tq0 >= 0 && d[tq0 + 7] >= 20 && d[tq0 + 7] <= 300) {
+      tempo = { text: null, bpm: d[tq0 + 7] };
+      for (var z0 = Math.max(1, tq0 - 160); z0 < tq0; z0++) {
+        var L0 = d[z0];
+        if (d[z0 - 1] === 0x16 && L0 >= 1 && L0 <= 30 && z0 + 1 + L0 < tq0 && (d[z0 + 1 + L0] & 0xf0) === 0xe0) {
+          var w0 = decodeStr(d.subarray(z0 + 1, z0 + 1 + L0));
+          if (TEMPO_WORDS.test(w0)) tempo.text = w0;
+        }
+      }
+    }
     for (var z = 0; z < d.length - 12 && !tempo; z++) {
       var Lz = d[z];
       if (Lz >= 4 && Lz <= 30 && d[z - 1] === 0x16 && (d[z + 1 + Lz] & 0xf0) === 0xe0) {
@@ -795,6 +841,8 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
       var ps = s.ev.filter(function (e) { return e.midi !== null; }).map(function (e) { return e.midi; }).sort(function (a, b) { return a - b; });
       var med = ps.length ? ps[Math.floor(ps.length / 2)] : 64;
       var clef = med < 57 ? 'bass' : 'treble';
+      var tenore = /tenor/i.test(s.name) && med >= 45 && med <= 67;   // coro: tenore in chiave di violino con l'8 sotto
+      if (tenore) clef = 'treble-8';
       var bars = []; for (var b = 0; b < nb; b++) bars.push({ voices: [[]] });
       var t = 0, bidx = 0;
       s.ev.forEach(function (e) {
@@ -808,13 +856,13 @@ textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;b
           if (e.midi === null) ev = { rest: true, ticks: seg, wticks: seg, full: seg === barInfo[bidx].len };
           else {
             var sp = e.acc === 1 ? midiSpell(e.midi, 1) : (e.acc === 3 ? midiSpell(e.midi, -1) : midiSpell(e.midi, pref));
-            ev = { rest: false, ticks: seg, wticks: seg, notes: [{ step: sp.step, alter: sp.alter, octave: sp.octave, tie: rem > 0 }], beamNext: e.beam && rem === 0 };
+            ev = { rest: false, ticks: seg, wticks: seg, notes: [{ step: sp.step, alter: sp.alter, octave: sp.octave + (tenore ? 1 : 0), tie: rem > 0 }], beamNext: e.beam && rem === 0 };
           }
           splitWritable(ev).forEach(function (x) { bars[bidx].voices[0].push(x); });
           t += seg;
         }
       });
-      return { name: s.name, snm: s.snm, clef: clef, shift: 0, program: programFor(s.name), group: CHOIR.test(s.name) ? 'choir' : null, bars: bars };
+      return { name: s.name, snm: s.snm, clef: clef, shift: tenore ? 12 : 0, program: programFor(s.name), group: CHOIR.test(s.name) ? 'choir' : null, bars: bars };
     });
     var notes = [];
     if (copyright) notes.push('\u00a9 ' + copyright);
