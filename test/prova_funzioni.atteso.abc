@@ -1,0 +1,31 @@
+X:1
+T:Prova funzioni
+C:Test
+M:4/4
+L:1/8
+Q:1/4=100
+%%score Flauto {Pianoforte Pianoforte2} Tenore
+V:Flauto clef=treble name="Flauto" snm="Fl"
+V:Pianoforte clef=treble name="Pianoforte" snm="Pno"
+V:Pianoforte2 clef=bass
+V:Tenore clef=treble-8 name="Tenore" snm="T"
+K:G
+V:Flauto
+%%MIDI program 73
+(3:2:3"G""^Allegro"cde f2 g4 |:({a}!f!.g2 "D7"f2 e2) d2- | [1 d4 _B2 =B2 :| [2 ^^c2 d2 _e2 d2 |  % 1
+w:La la la do ma * * * * * * * * * * *
+w:Sol la la re mi * * * * * * * * * * *
+[M:3/4][K:F]!fermata!B4 z2 | [M:6/8](5:4:5A/2B/2c/2d/2e/2f f3 | e3/2d/2c f3 |]  % 5
+V:Pianoforte
+%%MIDI program 0
+[GBd]4 [Acd]4 |:d4 c4 | [1 [GB]8 :| [2 [Ac]8 |  % 1
+[M:3/4][K:F][FAc]6 | [M:6/8]c3 A3 | [Acf]6 |]  % 5
+V:Pianoforte2
+%%MIDI program 0
+G,,4 D,4 |:B2 A2 G2 F2 & G,,8 | [1 G,,8 :| [2 D,8 |  % 1
+[M:3/4][K:F clef=treble]F6 | [M:6/8]F3 C3 | [K:clef=bass]F,6 |]  % 5
+V:Tenore
+%%MIDI program 53
+G4 A2 B2 |:c8 | [1 B4 A4 :| [2 G8 |  % 1
+w:Can-ta re su * * *
+[M:3/4][K:F]F6 | [M:6/8]z6 | F6 |]  % 5

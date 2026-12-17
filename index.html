@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="it" data-tema="strumento">
+<head>
+<meta charset="utf-8">
+<title>Convertitore ABC</title>
+<meta name="claude:search" content="Convertitore di spartiti in notazione ABC: legge file MuseScore (.mscz, .mscx) e Harmony Assistant (.myr) nel browser, mostra l'anteprima, li fa ascoltare e permette di copiare o scaricare il testo ABC.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<!--
+  Convertitore ABC. Usa:
+  - abcjs 6.7.3, Copyright (c) 2009-2026 Paul Rosen and Gregory Dyke, licenza MIT (https://abcjs.net)
+  - fflate 0.8.4, Copyright (c) 2026 Arjun Barrett, licenza MIT
+  - caratteri Geist e Geist Mono, Copyright Vercel, SIL Open Font License 1.1
+  Testi completi delle licenze nella cartella lib/ del progetto.
+  Il testo della licenza MIT: "Permission is hereby granted, free of charge, to any person obtaining a copy of this
+  software and associated documentation files (the "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+  Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+  Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED."
+-->
+<link rel="stylesheet" href="lib/fonts.css">
+<style>
+/* ---------- temi: Strumento (chiaro/scuro) e Neutro (chiaro/scuro) ---------- */
+:root{
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  --out:cubic-bezier(.23,1,.32,1);
+  --r:10px; --r-s:7px;
+}
+:root[data-tema=strumento]{
+  --font:'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --bg:#e9eaec; --card:#f6f6f7; --ink:#111214; --ink2:#50545c; --line:#cdd0d4;
+  --pri:#111214; --pri-ink:#ffffff; --acc:#ff4f00; --acc-ink:#111214; --acc-txt:#b83700;
+  --paper:#fcfcfc; --paper-ink:#111214;
+  --disp:#17181b; --disp-ink:#eceef0; --disp-dim:#9a9ea6; --disp-acc:#ff7a3d;
+  --warn-bg:#fff0e3; --warn-ink:#6e2a00; --warn-line:#ffc9a3;
+  --err-bg:#fde8e8; --err-ink:#97181b; --err-line:#f5b5b5;
+  --sel:#ff4f00; --shadow:0 1px 0 rgba(255,255,255,.7) inset,0 1px 2px rgba(0,0,0,.06);
+  --spring-btn:var(--spring);
+}
+:root[data-tema=neutro]{
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
+  --bg:#ececef; --card:#f7f7f8; --ink:#18181b; --ink2:#52525b; --line:#d4d4d8;
+  --pri:#18181b; --pri-ink:#ffffff; --acc:#18181b; --acc-ink:#ffffff; --acc-txt:#1d4ed8;
+  --paper:#ffffff; --paper-ink:#18181b;
+  --disp:#f7f7f8; --disp-ink:#18181b; --disp-dim:#52525b; --disp-acc:#1d4ed8;
+  --warn-bg:#fef6e0; --warn-ink:#6b3b00; --warn-line:#f3d78b;
+  --err-bg:#fee4e4; --err-ink:#951b1b; --err-line:#f3b4b4;
+  --sel:#2563eb; --shadow:none;
+  --spring-btn:var(--out);
+}
+:root[data-theme=dark][data-tema=strumento]{
+  --bg:#141517; --card:#1d1f22; --ink:#eceef0; --ink2:#a3a7ae; --line:#30333a;
+  --pri:#eceef0; --pri-ink:#111214; --acc:#ff4f00; --acc-ink:#111214; --acc-txt:#ff8a52;
+  --paper:#1d1f22; --paper-ink:#e6e7e9;
+  --disp:#0b0c0d; --disp-ink:#eceef0; --disp-dim:#9a9ea6; --disp-acc:#ff7a3d;
+  --warn-bg:#2b1b10; --warn-ink:#ffbf96; --warn-line:#5a3519;
+  --err-bg:#2d1515; --err-ink:#ffa4a4; --err-line:#5c2626;
+  --sel:#ff6a26; --shadow:none;
+}
+:root[data-theme=dark][data-tema=neutro]{
+  --bg:#0a0a0b; --card:#1c1c1f; --ink:#f4f4f5; --ink2:#a1a1aa; --line:#2e2e33;
+  --pri:#f4f4f5; --pri-ink:#0a0a0b; --acc:#f4f4f5; --acc-ink:#0a0a0b; --acc-txt:#93c5fd;
+  --paper:#1c1c1f; --paper-ink:#e4e4e7;
+  --disp:#1c1c1f; --disp-ink:#f4f4f5; --disp-dim:#a1a1aa; --disp-acc:#93c5fd;
+  --warn-bg:#2a2110; --warn-ink:#fcd78a; --warn-line:#4d3b16;
+  --err-bg:#2d1515; --err-ink:#fca5a5; --err-line:#5c2626;
+  --sel:#60a5fa; --shadow:none;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light])[data-tema=strumento]{
+    --bg:#141517; --card:#1d1f22; --ink:#eceef0; --ink2:#a3a7ae; --line:#30333a;
+    --pri:#eceef0; --pri-ink:#111214; --acc:#ff4f00; --acc-ink:#111214; --acc-txt:#ff8a52;
+    --paper:#1d1f22; --paper-ink:#e6e7e9;
+    --disp:#0b0c0d; --disp-ink:#eceef0; --disp-dim:#9a9ea6; --disp-acc:#ff7a3d;
+    --warn-bg:#2b1b10; --warn-ink:#ffbf96; --warn-line:#5a3519;
+    --err-bg:#2d1515; --err-ink:#ffa4a4; --err-line:#5c2626;
+    --sel:#ff6a26; --shadow:none;
+  }
+  :root:not([data-theme=light])[data-tema=neutro]{
+    --bg:#0a0a0b; --card:#1c1c1f; --ink:#f4f4f5; --ink2:#a1a1aa; --line:#2e2e33;
+    --pri:#f4f4f5; --pri-ink:#0a0a0b; --acc:#f4f4f5; --acc-ink:#0a0a0b; --acc-txt:#93c5fd;
+    --paper:#1c1c1f; --paper-ink:#e4e4e7;
+    --disp:#1c1c1f; --disp-ink:#f4f4f5; --disp-dim:#a1a1aa; --disp-acc:#93c5fd;
+    --warn-bg:#2a2110; --warn-ink:#fcd78a; --warn-line:#4d3b16;
+    --err-bg:#2d1515; --err-ink:#fca5a5; --err-line:#5c2626;
+    --sel:#60a5fa; --shadow:none;
+  }
+}
+
+/* ---------- base ---------- */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.etich{font:600 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin:0}
+:root[data-tema=neutro] .etich{font:600 12px/1.2 var(--font);letter-spacing:.02em;text-transform:none}
+
+/* pulsanti: giu' subito, su con la molla */
+.btn{display:-webkit-inline-box;display:-webkit-inline-flex;display:inline-flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:var(--r-s);
+  border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:15px;cursor:pointer;
+  touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+  transition:transform 380ms var(--spring-btn),background-color 160ms ease,border-color 160ms ease;white-space:nowrap}
+.btn:active{transform:scale(.95);transition-duration:80ms}
+.btn svg{width:18px;height:18px;flex:none}
+.btn>svg+span,.btn>svg+svg+span{margin-left:8px}
+.btn.pri{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
+.btn.acc{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.btn:focus-visible,.tab:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+@media (hover:hover){.btn:hover{border-color:var(--ink2)}.btn.pri:hover,.btn.acc:hover{filter:brightness(1.08)}}
+
+/* ---------- intestazione ---------- */
+.testa{display:flex;align-items:center;justify-content:space-between;max-width:1440px;margin:0 auto;padding:10px 14px 8px}
+.marchio{display:flex;align-items:center;min-width:0;margin-right:10px}
+.logo{margin-right:10px}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--acc);color:var(--acc-ink);display:flex;align-items:center;justify-content:center;flex:none}
+:root[data-tema=neutro] .logo{border-radius:50%}
+.logo svg{width:20px;height:20px}
+h1{font-size:18px;line-height:1.15;margin:0;letter-spacing:-.01em}
+.sotto{margin:1px 0 0;font-size:12.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.temi{display:flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--card);flex:none}
+.temi button{border:0;background:transparent;border-radius:999px;min-height:36px;padding:0 11px;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform 380ms var(--spring-btn)}
+.temi button:active{transform:scale(.94);transition-duration:80ms}
+.temi button[aria-pressed=true]{background:var(--pri);color:var(--pri-ink)}
+.tema-rapido{display:none;width:44px;height:44px;flex:none;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);cursor:pointer;align-items:center;justify-content:center;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform 380ms var(--spring-btn)}
+.tema-rapido:active{transform:scale(.92);transition-duration:80ms}
+.tema-rapido svg{width:22px;height:22px}
+
+/* ---------- impaginazione ---------- */
+main{max-width:1440px;margin:0 auto;padding:0 14px 104px}
+.lato>*+*{margin-top:12px}
+.carta{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+
+/* scheda del file */
+.file{padding:12px}
+.file-riga{display:flex;align-items:center}
+.file-riga .btn{flex:none;margin-right:10px}
+.nota{margin:8px 0 0;font-size:13px;color:var(--ink2)}
+.display{margin-top:10px;background:var(--disp);color:var(--disp-ink);border-radius:var(--r-s);padding:10px 12px;min-height:64px}
+:root[data-tema=neutro] .display{border:1px solid var(--line)}
+.display .titolo{display:flex;align-items:baseline;min-width:0}
+.display .titolo .bollino{margin-right:8px}
+.display .titolo b{font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.bollino{flex:none;font:600 10.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--disp-acc);border:1px solid currentColor;border-radius:4px;padding:3px 5px 2px}
+:root[data-tema=neutro] .bollino{font-family:var(--font);letter-spacing:.02em;text-transform:none;font-size:11.5px}
+.dati{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;font:13px/1.35 var(--mono);color:var(--disp-dim)}
+.dati li{margin:4px 14px 0 0}
+:root[data-tema=neutro] .dati{font-family:var(--font)}
+.dati li span{color:var(--disp-ink)}
+.nomefile{margin:4px 0 0;font:12px/1.3 var(--mono);color:var(--disp-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* azioni: in basso sul telefono, nella colonna sul computer */
+.azioni{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;padding:10px 12px;padding-bottom:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));
+  background:var(--bg);border-top:1px solid var(--line)}
+.azioni .btn{flex:1 1 0;min-width:0;padding:0 10px;min-height:48px}
+.azioni .btn+.btn{margin-left:8px}
+.azioni .btn span{overflow:hidden;text-overflow:ellipsis}
+
+/* avvisi ed errori */
+.avvisi{padding:10px 12px;background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);border-radius:var(--r)}
+.avvisi .etich{color:var(--warn-ink)}
+.avvisi ul{margin:6px 0 0;padding-left:18px;font-size:13.5px}
+.avvisi li+li{margin-top:3px}
+.errore{padding:10px 12px;background:var(--err-bg);color:var(--err-ink);border:1px solid var(--err-line);border-radius:var(--r);font-size:14px}
+.errore b{display:block;margin-bottom:2px}
+
+/* opzioni */
+.opzioni{border:1px solid var(--line);border-radius:var(--r-s);margin:0 0 10px}
+.opzioni summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:600;-webkit-tap-highlight-color:transparent}
+.opzioni summary::-webkit-details-marker{display:none}
+.opzioni summary svg{width:18px;height:18px;transition:transform 240ms var(--out);color:var(--ink2)}
+.opzioni[open] summary svg{transform:rotate(180deg)}
+.opz{padding:2px 12px 12px}
+.opz-riga{display:flex;align-items:center;justify-content:space-between;min-height:48px}
+.opz-riga>label{margin-right:10px}
+.opz-riga+.opz-riga{border-top:1px solid var(--line)}
+.opz-riga label{font-size:14.5px}
+.opz-aiuto{display:block;font-size:12.5px;color:var(--ink2);margin-top:1px}
+.passo{display:flex;align-items:center;flex:none}
+.passo>*+*{margin-left:4px}
+.passo .btn{width:44px;padding:0;font-size:20px;line-height:1}
+.passo output{min-width:30px;text-align:center;font:600 16px var(--mono)}
+select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--paper);color:var(--ink);padding:0 8px;max-width:62%}
+
+/* schede (solo telefono) */
+.schede{display:flex;padding:3px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
+.tab{flex:1;min-height:42px;border:0;border-radius:var(--r-s);background:transparent;font-weight:600;color:var(--ink2);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  transition:transform 380ms var(--spring-btn)}
+.tab:active{transform:scale(.96);transition-duration:80ms}
+.tab+.tab{margin-left:4px}
+.tab[aria-selected=true]{background:var(--pri);color:var(--pri-ink)}
+
+/* testo ABC */
+.testo{padding:10px 12px 12px}
+.testo-testa{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.testo-testa small{font-size:12.5px;color:var(--ink2)}
+textarea{display:block;width:100%;height:56vh;min-height:280px;resize:vertical;border:1px solid var(--line);border-radius:var(--r-s);background:var(--paper);color:var(--paper-ink);
+  font:13px/1.5 var(--mono);padding:10px;white-space:pre;overflow:auto;-webkit-overflow-scrolling:touch;tab-size:4}
+.stato{margin:8px 0 0;font-size:13px;color:var(--ink2)}
+.stato.male{color:var(--err-ink)}
+.stato ul{margin:4px 0 0;padding:0;list-style:none}
+.stato li{margin-top:4px}
+.stato code{font:12.5px var(--mono);color:var(--ink);word-break:break-all}
+.stato mark{background:var(--warn-bg);color:var(--err-ink);outline:1px solid var(--err-line);border-radius:2px;padding:0 1px}
+.vai{display:block;width:100%;text-align:left;min-height:40px;padding:6px 8px;border:1px solid var(--err-line);border-radius:var(--r-s);background:var(--err-bg);color:var(--err-ink);font-size:13px;cursor:pointer;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform 380ms var(--spring-btn)}
+.vai:active{transform:scale(.98);transition-duration:80ms}
+
+/* spartito */
+.spartito{padding:10px 8px 14px;background:var(--paper);color:var(--paper-ink);min-height:240px;position:relative}
+.spartito-testa{display:flex;align-items:center;justify-content:space-between;padding:0 6px 4px}
+#partitura{color:var(--paper-ink)}
+#partitura svg{display:block}
+.attesa{position:absolute;top:12px;right:12px;font-size:12.5px;color:var(--ink2);opacity:0;transition:opacity 200ms ease;pointer-events:none}
+.attesa.on{opacity:1}
+.suona,.suona path{fill:var(--sel)!important;stroke:var(--sel)}
+.abcjs-cursor{stroke:var(--sel)}
+
+/* messaggio con Annulla */
+.toast{position:fixed;left:12px;right:12px;bottom:84px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;max-width:460px;margin:0 auto;display:flex;align-items:center;
+  padding:8px 8px 8px 14px;border-radius:12px;background:var(--pri);color:var(--pri-ink);box-shadow:0 10px 30px rgba(0,0,0,.22);overflow:hidden;
+  transform:translateY(16px) scale(.98);opacity:0;visibility:hidden;pointer-events:none;transition:transform 220ms ease,opacity 180ms ease,visibility 0s 220ms}
+.toast.on{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform 340ms var(--spring),opacity 160ms ease}
+.toast p{margin:0;flex:1;min-width:0;font-size:14px}
+.toast .btn{margin-left:10px;min-height:40px;background:transparent;color:var(--pri-ink);border-color:rgba(127,127,127,.5)}
+.toast .barra{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--acc);transform-origin:0 50%}
+:root[data-tema=neutro] .toast .barra{background:var(--sel)}
+.toast.conto .barra{animation:svuota 5s linear forwards}
+@keyframes svuota{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* file trascinato sopra la pagina */
+.rilascia{position:fixed;top:10px;right:10px;bottom:10px;left:10px;z-index:40;border:3px dashed var(--acc);border-radius:18px;background:rgba(127,127,127,.18);display:flex;align-items:center;justify-content:center;
+  font-size:22px;font-weight:600;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 150ms ease,visibility 0s 150ms}
+.rilascia.on{opacity:1;visibility:visible;transition:opacity 150ms ease}
+.rilascia span{background:var(--card);padding:12px 18px;border-radius:12px}
+
+/* computer: due colonne, tutto visibile */
+@media (min-width:900px){
+  main{display:grid;grid-template-columns:430px minmax(0,1fr);grid-gap:16px;gap:16px;align-items:start;padding-bottom:28px}
+  .lato{position:-webkit-sticky;position:sticky;top:12px;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;
+    height:calc(100vh - 76px);overflow-y:auto;overscroll-behavior:contain}
+  .lato>*{-webkit-flex:none;flex:none}
+  .lato>#pannelloTesto{-webkit-flex:1 1 auto;flex:1 1 auto;min-height:250px;display:-webkit-flex!important;display:flex!important;-webkit-flex-direction:column;flex-direction:column}
+  #pannelloTesto>*{-webkit-flex:none;flex:none}
+  .schede{display:none}
+  .pannello{display:block!important}
+  .azioni{position:static;padding:0;background:transparent;border:0}
+  .toast{bottom:20px;left:auto;right:20px;margin:0}
+  #pannelloTesto>textarea{-webkit-flex:1 1 auto;flex:1 1 auto;height:auto;min-height:150px;resize:none}
+  .spartito{padding:14px 12px 18px}
+}
+@media (max-width:899px){ .destra{margin-top:12px} }
+@media (max-width:420px){
+  .sotto{display:none}
+  .temi{display:none}
+  .tema-rapido{display:flex}
+}
+@media (max-width:360px){
+  .azioni{padding-left:8px;padding-right:8px}
+  .azioni .btn{padding:0 6px;font-size:14px}
+  .azioni .btn+.btn{margin-left:6px}
+  .azioni .btn>svg+span,.azioni .btn>svg+svg+span{margin-left:6px}
+}
+@media (prefers-reduced-motion:reduce){*{transition-duration:1ms!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="testa">
+  <div class="marchio">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="8.2" cy="17.2" rx="4.1" ry="3" transform="rotate(-22 8.2 17.2)"/><rect x="11" y="3.5" width="1.9" height="13.8" rx=".9"/><path d="M12.9 3.5c.4 3 5.2 3.9 5.2 8.6-1.1-2.3-2.9-3.2-5.2-3.4z"/></svg></div>
+    <div style="min-width:0">
+      <h1>Convertitore ABC</h1>
+      <p class="sotto">Da MuseScore e Harmony Assistant al formato ABC</p>
+    </div>
+  </div>
+  <button type="button" class="tema-rapido" id="temaRapido" aria-label="Cambia stile della pagina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+  <div class="temi" role="group" aria-label="Stile della pagina">
+    <button type="button" data-tema-scelta="strumento" aria-pressed="true">Strumento</button>
+    <button type="button" data-tema-scelta="neutro" aria-pressed="false">Neutro</button>
+  </div>
+</header>
+
+<main>
+  <div class="lato">
+    <section class="carta file" aria-label="File">
+      <div class="file-riga">
+        <button type="button" class="btn pri" id="scegli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 17v-6"/><path d="M9.5 13.5 12 11l2.5 2.5"/></svg><span>Scegli un file</span></button>
+        <p class="nota" style="margin:0">.mscz, .mscx o .myr<span id="notaTrascina"> · oppure trascinalo qui</span><br>Resta sul tuo dispositivo.</p>
+      </div>
+      <input type="file" id="inputFile" class="sr" tabindex="-1" aria-hidden="true">
+      <div class="display" id="display" aria-live="polite">
+        <div class="titolo"><span class="bollino" id="bollino">Esempio</span><b id="titolo">Fra Martino</b></div>
+        <ul class="dati" id="dati"></ul>
+        <p class="nomefile" id="nomefile">Canone tradizionale, scritto a mano per la prova</p>
+      </div>
+    </section>
+
+    <div class="azioni" id="azioni">
+      <button type="button" class="btn acc" id="ascolta" aria-pressed="false"><svg id="icoPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><svg id="icoStop" viewBox="0 0 24 24" fill="currentColor" hidden><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span id="ascoltaTesto">Ascolta</span></button>
+      <button type="button" class="btn" id="copia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span id="copiaTesto">Copia</span></button>
+      <button type="button" class="btn" id="scarica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19h14"/></svg><span>Scarica</span></button>
+    </div>
+
+    <div class="errore" id="errore" role="alert" hidden></div>
+
+    <section class="avvisi" id="avvisi" hidden>
+      <p class="etich">Da controllare</p>
+      <ul id="avvisiLista"></ul>
+    </section>
+
+
+    <div class="schede" role="tablist" aria-label="Cosa mostrare">
+      <button type="button" class="tab" role="tab" id="tabSpartito" aria-selected="true" aria-controls="pannelloSpartito">Spartito</button>
+      <button type="button" class="tab" role="tab" id="tabTesto" aria-selected="false" aria-controls="pannelloTesto">Testo ABC</button>
+    </div>
+
+    <section class="carta testo pannello" id="pannelloTesto" role="tabpanel" aria-labelledby="tabTesto" hidden>
+      <details class="opzioni" id="opzioni" hidden>
+        <summary><span>Opzioni</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="opz">
+          <div class="opz-riga">
+            <label id="lblBattute">Battute per riga</label>
+            <div class="passo" role="group" aria-labelledby="lblBattute">
+              <button type="button" class="btn" id="menoBattute" aria-label="Meno battute per riga">&minus;</button>
+              <output id="numBattute" aria-live="polite">4</output>
+              <button type="button" class="btn" id="piuBattute" aria-label="Più battute per riga">+</button>
+            </div>
+          </div>
+          <div class="opz-riga" id="rigaTonalita" hidden>
+            <label for="tonalita">Tonalità<span class="opz-aiuto">Il file .myr non la scrive: la deduco dalle note.</span></label>
+            <select id="tonalita"></select>
+          </div>
+        </div>
+      </details>
+      <div class="testo-testa"><label for="abc" class="etich">Testo ABC</label><small>puoi modificarlo</small></div>
+      <textarea id="abc" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+      <div class="stato" id="statoAbc" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <div class="destra">
+    <section class="carta spartito pannello" id="pannelloSpartito" role="tabpanel" aria-labelledby="tabSpartito">
+      <p class="etich spartito-testa"><span>Spartito</span></p>
+      <div id="partitura"></div>
+      <span class="attesa" id="attesa">Disegno lo spartito…</span>
+    </section>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><p id="toastTesto"></p><button type="button" class="btn" id="annulla">Annulla</button><i class="barra" id="barra"></i></div>
+<div class="rilascia" id="rilascia" aria-hidden="true"><span>Rilascia il file qui</span></div>
+
+<script src="lib/abcjs-basic-min.js"></script>
+<script src="lib/fflate.js"></script>
+<script src="convert.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var ta = $('abc');
+  var ESEMPIO = [
+    'X:1', 'T:Fra Martino', 'C:Tradizionale', 'M:4/4', 'L:1/8', 'Q:1/4=104',
+    '%%score Voce1 Voce2',
+    'V:Voce1 clef=treble name="Voce 1" snm="V.1"',
+    'V:Voce2 clef=treble name="Voce 2" snm="V.2"',
+    'K:F',
+    'V:Voce1',
+    'F2 G2 A2 F2 | F2 G2 A2 F2 | A2 B2 c4 | A2 B2 c4 |',
+    'w:Fra Mar-ti-no, cam-pa-na-ro, dor-mi tu? dor-mi tu?',
+    'cdcB A2 F2 | cdcB A2 F2 | F2 C2 F4 | F2 C2 F4 |]',
+    'w:Suo-na le cam-pa-ne, suo-na le cam-pa-ne, din don dan, din don dan.',
+    'V:Voce2',
+    'z8 | z8 | F2 G2 A2 F2 | F2 G2 A2 F2 |',
+    'w:Fra Mar-ti-no, cam-pa-na-ro,',
+    'A2 B2 c4 | A2 B2 c4 | cdcB A2 F2 | cdcB A2 F2 |]',
+    'w:dor-mi tu? dor-mi tu? Suo-na le cam-pa-ne, suo-na le cam-pa-ne,',
+    ''
+  ].join('\n');
+
+  var stato = { esempio: true, modificato: false, file: null, risultato: null, opz: { barsPerLine: 4, keyFifths: 'auto', keyMode: '' } };
+  var largo = window.matchMedia ? window.matchMedia('(min-width:900px)') : { matches: false };
+
+  /* ---------- utilita' ---------- */
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // decodifica le entita' senza creare elementi (textarea = solo testo)
+  function decodifica(t) { var d = document.createElement('textarea'); d.innerHTML = t; return d.value; }
+  var TRAD = [
+    [/^Unknown character ignored/i, 'carattere sconosciuto, ignorato'], [/^Duration not representable/i, 'durata che non si può scrivere'],
+    [/^Unknown directive/i, 'comando %% sconosciuto'], [/^Unknown decoration/i, 'ornamento sconosciuto'], [/^Unknown bar/i, 'stanghetta sconosciuta'],
+    [/^Unknown clef/i, 'chiave sconosciuta'], [/^Unsupported key signature/i, 'armatura non riconosciuta'], [/^Unknown macro/i, 'macro sconosciuta'],
+    [/^Can't nest triplets/i, 'terzine una dentro l\'altra non ammesse'], [/^Expected fraction in Q/i, 'nel campo Q: manca una frazione'],
+    [/^Missing tempo after = in Q/i, 'nel campo Q: manca il tempo dopo ='], [/^Expected top number of meter/i, 'nel campo M: manca il numeratore'],
+    [/^Unknown parameter/i, 'parametro sconosciuto'], [/^Expected value for/i, 'manca un valore per']
+  ];
+  // messaggio di abcjs (HTML) -> {riga, col, html sicuro in italiano}
+  function avvisoAbcjs(w) {
+    var s = String(w), riga = null, col = null, m = /^\s*(?:Music Line|Line):(\d+):(\d+):\s*/.exec(s);
+    if (m) { riga = +m[1]; col = +m[2]; s = s.slice(m[0].length); }
+    s = s.replace(/<span[^>]*>([\s\S]*?)<\/span>/g, '\u0001$1\u0002').replace(/<[^>]*>/g, ' ');
+    s = decodifica(s).replace(/\s+/g, ' ').trim();
+    var i = s.indexOf(':'), msg = i > 0 ? s.slice(0, i) : s, resto = i > 0 ? s.slice(i + 1).trim() : '';
+    for (var k = 0; k < TRAD.length; k++) if (TRAD[k][0].test(msg)) { msg = TRAD[k][1] + msg.replace(TRAD[k][0], ''); break; }
+    var html = esc(msg) + (resto ? ': <code>' + esc(resto).replace(/\u0001/g, '<mark>').replace(/\u0002/g, '</mark>') + '</code>' : '');
+    html = html.replace(/[\u0001\u0002]/g, '');
+    return { riga: riga, col: col, html: (riga ? 'Riga ' + riga + ' · ' : '') + html };
+  }
+  var hap = null;
+  function vibra(p) {
+    try {
+      if (navigator.vibrate) { navigator.vibrate(p || 8); return; }
+      if (!hap) {
+        hap = document.createElement('label'); hap.setAttribute('aria-hidden', 'true');
+        hap.style.cssText = 'position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';
+        var i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+        hap.appendChild(i); document.body.appendChild(hap);
+      }
+      hap.click();
+    } catch (e) { /* facoltativo */ }
+  }
+  document.addEventListener('touchstart', function () {}, { passive: true });
+
+  var MAGG = { '-7': 'Do♭', '-6': 'Sol♭', '-5': 'Re♭', '-4': 'La♭', '-3': 'Mi♭', '-2': 'Si♭', '-1': 'Fa', '0': 'Do', '1': 'Sol', '2': 'Re', '3': 'La', '4': 'Mi', '5': 'Si', '6': 'Fa♯', '7': 'Do♯' };
+  var MIN = { '-7': 'La♭', '-6': 'Mi♭', '-5': 'Si♭', '-4': 'Fa', '-3': 'Do', '-2': 'Sol', '-1': 'Re', '0': 'La', '1': 'Mi', '2': 'Si', '3': 'Fa♯', '4': 'Do♯', '5': 'Sol♯', '6': 'Re♯', '7': 'La♯' };
+  function nomeTonalita(f, m) { return m === 'minor' ? MIN[f] + ' minore' : MAGG[f] + ' maggiore'; }
+  function nomeTonalitaDaAbc(k) {
+    var m = /^([A-G])([#b]?)(m|min|minor)?$/.exec(String(k || '').trim());
+    if (!m) return k;
+    var lett = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' }[m[1]] + (m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : '');
+    return lett + (m[3] ? ' minore' : ' maggiore');
+  }
+
+  /* ---------- temi ---------- */
+  function scegliTema(t) {
+    document.documentElement.setAttribute('data-tema', t);
+    var bs = document.querySelectorAll('[data-tema-scelta]');
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-tema-scelta') === t ? 'true' : 'false');
+    try { localStorage.setItem('convertitore-abc-tema', t); } catch (e) { /* niente */ }
+  }
+  (function () { var t = null; try { t = localStorage.getItem('convertitore-abc-tema'); } catch (e) { /* niente */ } if (t === 'neutro' || t === 'strumento') scegliTema(t); })();
+  $('temaRapido').addEventListener('click', function () {
+    var t = document.documentElement.getAttribute('data-tema') === 'strumento' ? 'neutro' : 'strumento';
+    scegliTema(t); vibra(6); disegna();
+    messaggio('Stile: ' + (t === 'neutro' ? 'Neutro' : 'Strumento'));
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tema-scelta]'), function (b) {
+    b.addEventListener('click', function () { scegliTema(b.getAttribute('data-tema-scelta')); vibra(6); disegna(); });
+  });
+
+  /* ---------- schede (telefono) ---------- */
+  function mostraScheda(quale) {
+    var sp = quale === 'spartito';
+    $('tabSpartito').setAttribute('aria-selected', sp ? 'true' : 'false');
+    $('tabTesto').setAttribute('aria-selected', sp ? 'false' : 'true');
+    $('pannelloSpartito').hidden = !sp; $('pannelloTesto').hidden = sp;
+    if (sp && attesaDisegno) disegna();
+  }
+  $('tabSpartito').addEventListener('click', function () { mostraScheda('spartito'); });
+  $('tabTesto').addEventListener('click', function () { mostraScheda('testo'); });
+
+  /* ---------- riepilogo ---------- */
+  function riempiDati(voci) {
+    $('dati').innerHTML = voci.filter(function (v) { return v; }).map(function (v) { return '<li><span>' + esc(v[0]) + '</span>' + (v[1] ? ' ' + esc(v[1]) : '') + '</li>'; }).join('');
+  }
+  function mostraRiepilogo() {
+    if (stato.esempio) {
+      $('bollino').hidden = false; $('bollino').textContent = 'Esempio';
+      $('titolo').textContent = 'Fra Martino';
+      $('nomefile').textContent = 'Canone tradizionale, scritto a mano per la prova';
+      riempiDati([['2', 'voci'], ['8', 'battute'], ['4/4', ''], ['Fa maggiore', '']]);
+      return;
+    }
+    var r = stato.risultato, s = r.summary;
+    $('bollino').hidden = false; $('bollino').textContent = r.format === 'myr' ? '.myr' : 'MuseScore';
+    $('titolo').textContent = s.title || stato.file.name;
+    $('nomefile').textContent = stato.file.name;
+    var k = s.key;
+    if (r.format === 'myr' && r.score && r.score.key) k = nomeTonalita(r.score.key.fifths, r.score.key.mode);
+    else k = nomeTonalitaDaAbc(k);
+    var tempo = s.tempo ? ((s.tempo.text ? s.tempo.text + ' ' : '') + (s.tempo.bpm ? Math.round(s.tempo.bpm) + ' bpm' : '')).trim() : '';
+    riempiDati([[String(s.staves.length), s.staves.length === 1 ? 'rigo' : 'righi'], [String(s.bars), s.bars === 1 ? 'battuta' : 'battute'], [s.meter, ''], [k, ''], tempo ? [tempo, ''] : null]);
+  }
+  function mostraAvvisi(lista) {
+    $('avvisiLista').innerHTML = (lista || []).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('');
+    $('avvisi').hidden = !(lista && lista.length);
+  }
+  function mostraErrore(titolo, dettaglio) {
+    if (!titolo) { $('errore').hidden = true; $('errore').innerHTML = ''; return; }
+    $('errore').innerHTML = '<b>' + esc(titolo) + '</b>' + esc(dettaglio || '');
+    $('errore').hidden = false;
+  }
+
+  /* ---------- opzioni ---------- */
+  (function () {
+    var h = '<option value="auto">Automatica</option><optgroup label="Maggiori">';
+    for (var f = -7; f <= 7; f++) h += '<option value="' + f + ':major">' + esc(nomeTonalita(f, 'major')) + '</option>';
+    h += '</optgroup><optgroup label="Minori">';
+    for (f = -7; f <= 7; f++) h += '<option value="' + f + ':minor">' + esc(nomeTonalita(f, 'minor')) + '</option>';
+    $('tonalita').innerHTML = h + '</optgroup>';
+  })();
+  function aggiornaOpzioni() {
+    $('opzioni').hidden = stato.esempio;
+    $('numBattute').textContent = stato.opz.barsPerLine;
+    var myr = !stato.esempio && stato.risultato && stato.risultato.format === 'myr';
+    $('rigaTonalita').hidden = !myr;
+    if (myr) {
+      var a = stato.risultato.autoKey;
+      $('tonalita').options[0].textContent = 'Auto · ' + nomeTonalita(a.fifths, a.mode);
+      $('tonalita').value = stato.opz.keyFifths === 'auto' ? 'auto' : stato.opz.keyFifths + ':' + stato.opz.keyMode;
+    }
+  }
+  function cambiaBattute(d) {
+    var n = Math.max(1, Math.min(12, stato.opz.barsPerLine + d));
+    if (n === stato.opz.barsPerLine) { vibra([20, 40, 20]); return; }
+    var prima = istantanea();
+    stato.opz.barsPerLine = n; vibra(6);
+    converti(prima, 'Battute per riga: ' + n);
+  }
+  $('menoBattute').addEventListener('click', function () { cambiaBattute(-1); });
+  $('piuBattute').addEventListener('click', function () { cambiaBattute(1); });
+  $('tonalita').addEventListener('change', function () {
+    var prima = istantanea(), v = this.value;
+    if (v === 'auto') { stato.opz.keyFifths = 'auto'; stato.opz.keyMode = ''; }
+    else { stato.opz.keyFifths = +v.split(':')[0]; stato.opz.keyMode = v.split(':')[1]; }
+    converti(prima, 'Tonalità: ' + this.options[this.selectedIndex].textContent);
+  });
+
+  /* ---------- Annulla ---------- */
+  function istantanea() {
+    return { testo: ta.value, esempio: stato.esempio, modificato: stato.modificato, file: stato.file, risultato: stato.risultato,
+      opz: { barsPerLine: stato.opz.barsPerLine, keyFifths: stato.opz.keyFifths, keyMode: stato.opz.keyMode } };
+  }
+  function ripristina(s) {
+    fermaAscolto();
+    stato.esempio = s.esempio; stato.modificato = s.modificato; stato.file = s.file; stato.risultato = s.risultato; stato.opz = s.opz;
+    ta.value = s.testo;
+    mostraErrore(null); mostraRiepilogo(); mostraAvvisi(s.risultato && !s.esempio ? s.risultato.warnings : null); aggiornaOpzioni();
+    disegna();
+  }
+  var toastTimer = null, toastUndo = null;
+  function messaggio(testo, undo) {
+    var t = $('toast');
+    clearTimeout(toastTimer);
+    $('toastTesto').textContent = testo;
+    toastUndo = undo || null;
+    $('annulla').hidden = !undo;
+    t.classList.remove('conto'); void t.offsetWidth;
+    if (undo) t.classList.add('conto');
+    t.classList.add('on');
+    toastTimer = setTimeout(chiudiMessaggio, undo ? 5000 : 2600);
+  }
+  function chiudiMessaggio() {
+    var t = $('toast'); t.classList.remove('on'); t.classList.remove('conto'); toastUndo = null;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { if (!t.classList.contains('on')) $('toastTesto').textContent = ''; }, 260);
+  }
+  $('annulla').addEventListener('click', function () {
+    var u = toastUndo; chiudiMessaggio();
+    if (u) { ripristina(u); vibra([10, 40, 16]); messaggio('Ripristinato'); }
+  });
+
+  /* ---------- conversione ---------- */
+  function converti(prima, testoMsg) {
+    fermaAscolto();
+    var r;
+    try {
+      var o = { barsPerLine: stato.opz.barsPerLine };
+      if (stato.opz.keyFifths !== 'auto') { o.keyFifths = stato.opz.keyFifths; o.keyMode = stato.opz.keyMode; }
+      r = window.AbcConv.convert(stato.file.name, stato.file.bytes, o);
+    } catch (e) {
+      var nome = stato.file ? stato.file.name : '';
+      if (prima) { stato.esempio = prima.esempio; stato.file = prima.file; stato.risultato = prima.risultato; stato.opz = prima.opz; }
+      mostraErrore('Non riesco a leggere «' + nome + '».', ' ' + (e && e.message ? e.message : String(e)));
+      vibra([20, 40, 20]);
+      return false;
+    }
+    stato.risultato = r; stato.esempio = false; stato.modificato = false;
+    ta.value = r.abc;
+    mostraErrore(null); mostraRiepilogo(); mostraAvvisi(r.warnings); aggiornaOpzioni();
+    disegna();
+    var serveAnnulla = prima && (prima.modificato || !prima.esempio);
+    messaggio(testoMsg, serveAnnulla ? prima : null);
+    vibra([10, 40, 16]);
+    return true;
+  }
+  function caricaFile(f) {
+    if (!f) return;
+    if (f.size > 30 * 1024 * 1024) { mostraErrore('Il file è troppo grande.', ' Uso file fino a 30 MB.'); return; }
+    var rd = new FileReader();
+    rd.onload = function () {
+      var prima = istantanea();
+      stato.file = { name: f.name, bytes: new Uint8Array(rd.result) };
+      stato.opz.keyFifths = 'auto'; stato.opz.keyMode = '';
+      var ok = converti(prima, 'Convertito: ' + f.name);
+      if (ok && !largo.matches) mostraScheda('spartito');
+    };
+    rd.onerror = function () { mostraErrore('Non riesco ad aprire il file.', ' Riprova a sceglierlo.'); };
+    rd.readAsArrayBuffer(f);
+  }
+  $('scegli').addEventListener('click', function () { $('inputFile').click(); });
+  $('inputFile').addEventListener('change', function () { var f = this.files && this.files[0]; caricaFile(f); this.value = ''; });
+
+  // trascinamento sul computer
+  var contaDrag = 0;
+  function haFile(e) { var t = e.dataTransfer && e.dataTransfer.types; if (!t) return false; for (var i = 0; i < t.length; i++) if (t[i] === 'Files') return true; return false; }
+  document.addEventListener('dragenter', function (e) { if (!haFile(e)) return; e.preventDefault(); contaDrag++; $('rilascia').classList.add('on'); });
+  document.addEventListener('dragover', function (e) { if (!haFile(e)) return; e.preventDefault(); });
+  document.addEventListener('dragleave', function (e) { if (!haFile(e)) return; contaDrag = Math.max(0, contaDrag - 1); if (!contaDrag) $('rilascia').classList.remove('on'); });
+  document.addEventListener('drop', function (e) {
+    if (!haFile(e)) return; e.preventDefault(); contaDrag = 0; $('rilascia').classList.remove('on');
+    caricaFile(e.dataTransfer.files[0]);
+  });
+  if (!window.matchMedia || !window.matchMedia('(hover:hover) and (pointer:fine)').matches) $('notaTrascina').hidden = true;
+
+  /* ---------- spartito ---------- */
+  var tune = null, attesaDisegno = false, timerDisegno = null;
+  function coloreSel() { var c = getComputedStyle(document.documentElement).getPropertyValue('--sel'); return (c || '#ff4f00').trim(); }
+  function disegna() {
+    clearTimeout(timerDisegno);
+    if ($('pannelloSpartito').hidden && !largo.matches) {
+      // spartito nascosto: lo disegno quando si torna alla scheda, ma controllo subito il testo
+      attesaDisegno = true; tune = null;
+      var t = null; try { t = window.ABCJS.parseOnly(ta.value)[0]; } catch (e) { t = null; }
+      aggiornaStato(t, true); return;
+    }
+    attesaDisegno = false;
+    $('attesa').classList.add('on');
+    timerDisegno = setTimeout(disegnaOra, 30);
+  }
+  function disegnaOra() {
+    fermaAscolto();
+    var box = $('partitura'), w = box.clientWidth || 320;
+    var p = { responsive: 'resize', add_classes: false, selectionColor: coloreSel(), dragging: false,
+      clickListener: function (el) {
+        if (!largo.matches || !el || el.startChar === undefined) return;
+        try { ta.focus(); ta.setSelectionRange(el.startChar, el.endChar); } catch (e) { /* niente */ }
+      } };
+    if (w < 600) {
+      p.staffwidth = Math.round(Math.max(300, w * 1.25));
+      p.wrap = { minSpacing: 1.4, maxSpacing: 2.4, preferredMeasuresPerLine: w < 420 ? 2 : 3 };
+      p.paddingleft = 4; p.paddingright = 4;
+    }
+    var tunes = null;
+    try { tunes = window.ABCJS.renderAbc(box, ta.value, p); } catch (e) { tunes = null; }
+    tune = tunes && tunes[0] ? tunes[0] : null;
+    $('attesa').classList.remove('on');
+    aggiornaStato(tune);
+  }
+  function aggiornaStato(t) {
+    var el = $('statoAbc');
+    if (!t || !t.lines || !t.lines.length) { el.className = 'stato male'; el.textContent = 'Non trovo note da disegnare: il testo ABC è vuoto o incompleto.'; return; }
+    var w = t.warnings || [];
+    if (!w.length) { el.className = 'stato'; el.textContent = 'Testo letto senza problemi.'; return; }
+    el.className = 'stato male';
+    var lista = w.slice(0, 5).map(avvisoAbcjs);
+    el.innerHTML = esc(w.length === 1 ? 'C\'è 1 punto da sistemare:' : 'Ci sono ' + w.length + ' punti da sistemare' + (w.length > 5 ? ' (ecco i primi 5)' : '') + ':') +
+      '<ul>' + lista.map(function (a) { return '<li>' + (a.riga ? '<button type="button" class="vai" data-riga="' + a.riga + '" data-col="' + (a.col || 1) + '">' + a.html + '</button>' : a.html) + '</li>'; }).join('') + '</ul>';
+  }
+  // tocca un avviso: il cursore va nel punto indicato
+  $('statoAbc').addEventListener('click', function (e) {
+    var b = e.target; while (b && b !== this && !(b.className === 'vai')) b = b.parentNode;
+    if (!b || b === this) return;
+    var riga = +b.getAttribute('data-riga'), col = +b.getAttribute('data-col'), righe = ta.value.split('\n'), pos = 0;
+    for (var i = 0; i < riga - 1 && i < righe.length; i++) pos += righe[i].length + 1;
+    pos += Math.max(0, col - 1);
+    try { ta.focus(); ta.setSelectionRange(pos, Math.min(ta.value.length, pos + 1)); } catch (er) { /* niente */ }
+    var alt = parseFloat(getComputedStyle(ta).lineHeight) || 19;
+    ta.scrollTop = Math.max(0, (riga - 3) * alt);
+  });
+  var timerTesto = null;
+  ta.addEventListener('input', function () {
+    stato.modificato = true;
+    fermaAscolto();
+    clearTimeout(timerTesto);
+    timerTesto = setTimeout(disegna, 450);
+  });
+  var ultimaLarghezza = 0;
+  window.addEventListener('resize', function () {
+    var w = $('partitura').clientWidth;
+    if (Math.abs(w - ultimaLarghezza) < 40) return;
+    var eraPiccolo = ultimaLarghezza < 600, ePiccolo = w < 600;
+    ultimaLarghezza = w;
+    if (eraPiccolo || ePiccolo) { clearTimeout(timerTesto); timerTesto = setTimeout(disegna, 250); }
+  });
+
+  /* ---------- ascolto: piccolo sintetizzatore (niente suoni da scaricare) ---------- */
+  var ctx = null, gioca = null;
+  function audio() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      var comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 4;
+      comp.connect(ctx.destination);
+      ctx.comp = comp;
+    }
+    if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+    return ctx;
+  }
+  function pizzicato(prog) { return (prog >= 0 && prog <= 15) || (prog >= 24 && prog <= 31) || prog === 45 || prog === 46 || (prog >= 104 && prog <= 108); }
+  function suonaNota(c, ev, t0, vol) {
+    var f = 440 * Math.pow(2, (ev.p - 69) / 12);
+    var t = t0 + ev.t, d = Math.max(0.05, ev.d * 0.96);
+    var g = c.createGain(), o1 = c.createOscillator(), o2 = c.createOscillator(), g2 = c.createGain();
+    o1.frequency.value = f; o2.frequency.value = f * 2;
+    var v = vol * (ev.v / 127);
+    g.gain.setValueAtTime(0.0001, t);
+    if (pizzicato(ev.prog)) {
+      o1.type = 'triangle'; o2.type = 'sine'; g2.gain.value = 0.35;
+      var coda = Math.min(2.4, Math.max(0.5, d + 0.5));
+      g.gain.exponentialRampToValueAtTime(v * 1.3, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + coda);
+      o1.start(t); o2.start(t); o1.stop(t + coda + 0.05); o2.stop(t + coda + 0.05);
+    } else {
+      o1.type = 'triangle'; o2.type = 'sine'; g2.gain.value = 0.18;
+      var att = Math.min(0.05, d / 3);
+      g.gain.exponentialRampToValueAtTime(v, t + att);
+      g.gain.setValueAtTime(v, t + Math.max(att, d - 0.06));
+      g.gain.exponentialRampToValueAtTime(0.0005, t + d + 0.09);
+      o1.start(t); o2.start(t); o1.stop(t + d + 0.12); o2.stop(t + d + 0.12);
+    }
+    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(gioca.uscita);
+  }
+  function tempoBattiti(t) {
+    var len = t.getBeatLength ? t.getBeatLength() : 0.25;
+    var haQ = !!(t.metaText && t.metaText.tempo && t.metaText.tempo.bpm);
+    var bpm = haQ ? t.getBpm() : 25 / len;      // senza Q: semiminima = 100
+    bpm = Math.max(20, Math.round(bpm));
+    return { bpm: bpm, secIntero: 60 / bpm / len };
+  }
+  function avviaAscolto() {
+    if (!tune) { messaggio('Prima serve uno spartito valido.'); return; }
+    var c = audio();
+    if (!c) { messaggio('Questo browser non può suonare.'); return; }
+    var dati;
+    try { dati = tune.setUpAudio({ chordsOff: true }); } catch (e) { messaggio('Non riesco a preparare l\'ascolto.'); return; }
+    var tb = tempoBattiti(tune), eventi = [], nTracce = 0;
+    dati.tracks.forEach(function (tr) {
+      var prog = 0, conta = 0;
+      tr.forEach(function (e) {
+        if (e.cmd === 'program') prog = e.instrument;
+        if (e.cmd === 'note' && e.pitch !== undefined) {
+          conta++;
+          eventi.push({ t: e.start * tb.secIntero, d: e.duration * tb.secIntero, p: e.pitch, v: e.volume || 90, prog: e.instrument !== undefined ? e.instrument : prog });
+        }
+      });
+      if (conta) nTracce++;
+    });
+    if (!eventi.length) { messaggio('Non ci sono note da suonare.'); return; }
+    eventi.sort(function (a, b) { return a.t - b.t; });
+    var vol = 0.22 / Math.sqrt(Math.max(1, nTracce));
+    var t0 = c.currentTime + 0.15, i = 0, fine = 0;
+    eventi.forEach(function (e) { fine = Math.max(fine, e.t + e.d); });
+    var uscita = c.createGain(); uscita.gain.value = 0.9; uscita.connect(c.comp);
+    gioca = { timer: null, cursore: null, t0: t0, fine: fine, uscita: uscita };
+    function programma() {
+      if (!gioca) return;
+      var fino = c.currentTime - t0 + 0.6;
+      while (i < eventi.length && eventi[i].t < fino) { suonaNota(c, eventi[i], t0, vol); i++; }
+      if (c.currentTime - t0 > fine + 0.4) { fermaAscolto(); return; }
+    }
+    programma();
+    gioca.timer = setInterval(programma, 90);
+    // note evidenziate mentre suonano
+    try {
+      var prec = [], ultimaRiga = null;
+      gioca.cursore = new window.ABCJS.TimingCallbacks(tune, {
+        qpm: tb.bpm,
+        eventCallback: function (ev) {
+          prec.forEach(function (el) { el.classList.remove('suona'); }); prec = [];
+          if (!ev) return;
+          (ev.elements || []).forEach(function (g) { (g || []).forEach(function (el) { if (el && el.classList) { el.classList.add('suona'); prec.push(el); } }); });
+          if (ev.top !== ultimaRiga && prec.length) { ultimaRiga = ev.top; seguiRiga(prec[0]); }
+        }
+      });
+      gioca.prec = function () { prec.forEach(function (el) { el.classList.remove('suona'); }); prec = []; };
+      setTimeout(function () { if (gioca && gioca.cursore) gioca.cursore.start(); }, 150);
+    } catch (e) { /* l'evidenziazione e' facoltativa */ }
+    statoAscolto(true);
+    if (/iP(hone|ad|od)/.test(navigator.userAgent || '') && !sessionStorageGet('suggerimentoSilenzioso')) {
+      messaggio('Non senti nulla? Controlla che l\'iPhone non sia in silenzioso.');
+      sessionStorageSet('suggerimentoSilenzioso', '1');
+    }
+  }
+  function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* niente */ } }
+  function seguiRiga(el) {
+    if ($('pannelloSpartito').hidden) return;
+    var r = el.getBoundingClientRect(), h = window.innerHeight || 600;
+    var basso = largo.matches ? h - 40 : h - 150;
+    if (r.top < 70 || r.bottom > basso) window.scrollBy(0, r.top - h * 0.3);
+  }
+  function fermaAscolto() {
+    if (!gioca) return;
+    clearInterval(gioca.timer);
+    try { if (gioca.cursore) gioca.cursore.stop(); } catch (e) { /* niente */ }
+    if (gioca.prec) gioca.prec();
+    // spegne subito anche le note gia' programmate: si stacca la loro uscita
+    var u = gioca.uscita;
+    gioca = null;
+    try { u.gain.setTargetAtTime(0, ctx.currentTime, 0.015); } catch (e) { /* niente */ }
+    setTimeout(function () { try { u.disconnect(); } catch (e) { /* niente */ } }, 250);
+    statoAscolto(false);
+  }
+  function statoAscolto(on) {
+    $('ascolta').setAttribute('aria-pressed', on ? 'true' : 'false');
+    $('ascoltaTesto').textContent = on ? 'Ferma' : 'Ascolta';
+    $('icoPlay').style.display = on ? 'none' : '';
+    $('icoStop').hidden = !on; $('icoStop').style.display = on ? '' : 'none';
+  }
+  $('ascolta').addEventListener('click', function () {
+    vibra(6);
+    if (gioca) { fermaAscolto(); return; }
+    if (!largo.matches && $('pannelloSpartito').hidden) mostraScheda('spartito');
+    if (attesaDisegno || !tune) { disegnaOra(); }
+    avviaAscolto();
+  });
+
+  /* ---------- copia e scarica ---------- */
+  function copiato(ok) {
+    if (ok) {
+      $('copiaTesto').textContent = 'Copiato';
+      vibra([10, 40, 16]);
+      setTimeout(function () { $('copiaTesto').textContent = 'Copia'; }, 1600);
+    } else {
+      mostraScheda('testo');
+      try { ta.focus(); ta.select(); } catch (e) { /* niente */ }
+      messaggio('Ho selezionato il testo: copialo con il menu o con Ctrl+C.');
+    }
+  }
+  function copiaVecchioModo(t) {
+    var tmp = document.createElement('textarea');
+    tmp.value = t; tmp.setAttribute('readonly', '');
+    tmp.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px';
+    document.body.appendChild(tmp);
+    var ok = false;
+    try { tmp.focus(); tmp.select(); tmp.setSelectionRange(0, t.length); ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(tmp);
+    return ok;
+  }
+  $('copia').addEventListener('click', function () {
+    var t = ta.value;
+    var permesso = true;
+    try { if (document.featurePolicy && document.featurePolicy.allowsFeature) permesso = document.featurePolicy.allowsFeature('clipboard-write'); } catch (e) { permesso = true; }
+    if (permesso && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function () { copiato(true); }, function () { copiato(copiaVecchioModo(t)); });
+    } else copiato(copiaVecchioModo(t));
+  });
+  function nomeDaSalvare() {
+    var base = stato.esempio ? 'Fra_Martino' : (stato.file.name.replace(/\.[^.]+$/, '') || (stato.risultato && stato.risultato.summary.title) || 'spartito');
+    return base.replace(/[\\\/:*?"<>|]+/g, '_').replace(/\s+/g, '_') + '.abc';
+  }
+  var inCornice = false;
+  try { inCornice = window.self !== window.top; } catch (e) { inCornice = true; }
+  // nella pagina online (dentro una cornice) si scarica solo con il permesso "downloads" della pagina
+  var scaricaOnline = null;
+  if (inCornice) {
+    $('scarica').hidden = true;
+    try {
+      if (window.claude && typeof window.claude.use === 'function') {
+        window.claude.use('downloads').then(function (d) { if (d) { scaricaOnline = d; $('scarica').hidden = false; } }, function () { /* resta Copia */ });
+      }
+    } catch (e) { /* resta Copia */ }
+  }
+  function niente_scarica(testo) { scaricaOnline = null; $('scarica').hidden = true; messaggio(testo); }
+  $('scarica').addEventListener('click', function () {
+    var nome = nomeDaSalvare();
+    if (scaricaOnline) {
+      // qui sono ammessi solo alcuni tipi di file: il testo ABC si salva come .txt
+      var nomeTxt = nome + '.txt';
+      scaricaOnline.save({ filename: nomeTxt, data: ta.value }).then(function (r) {
+        if (r && r.status === 'delivered') return;
+        vibra([10, 40, 16]);
+        messaggio('Salvato: ' + nomeTxt + ' (è testo ABC: puoi togliere .txt dal nome)');
+      }, function (e) {
+        var c = e && e.code;
+        if (c === 'declined') return;
+        if (c === 'rate_limited') { messaggio('Un momento: riprova tra poco.'); return; }
+        if (c === 'host_unavailable') { niente_scarica('Qui non si possono salvare file: usa Copia, oppure apri la pagina nel browser.'); return; }
+        niente_scarica('Qui lo scaricamento non è disponibile: usa Copia.');
+      });
+      return;
+    }
+    if (inCornice) return;
+    var blob = new Blob([ta.value], { type: 'text/plain;charset=utf-8' });
+    if (window.navigator.msSaveOrOpenBlob) { window.navigator.msSaveOrOpenBlob(blob, nome); return; }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nome; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+    vibra([10, 40, 16]);
+    messaggio('Salvato: ' + nome);
+  });
+
+  /* ---------- avvio ---------- */
+  ta.value = ESEMPIO;
+  mostraRiepilogo(); aggiornaOpzioni();
+  if (largo.matches) { $('pannelloTesto').hidden = false; }
+  if (largo.addListener) largo.addListener(function () { if (largo.matches) { $('pannelloTesto').hidden = false; $('pannelloSpartito').hidden = false; } else mostraScheda($('tabTesto').getAttribute('aria-selected') === 'true' ? 'testo' : 'spartito'); disegna(); });
+  ultimaLarghezza = $('partitura').clientWidth;
+  disegnaOra();
+})();
+</script>
+</body>
+</html>

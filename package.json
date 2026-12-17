@@ -1,0 +1,12 @@
+{
+  "name": "convertitore-abc",
+  "private": true,
+  "description": "Converte spartiti MuseScore (.mscz, .mscx) e Harmony Assistant (.myr) in notazione ABC, nel browser.",
+  "scripts": {
+    "test": "node test/esegui.js"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "^0.8.15",
+    "fflate": "^0.8.2"
+  }
+}
